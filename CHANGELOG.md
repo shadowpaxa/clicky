@@ -1,5 +1,10 @@
 # Clicky
 
+## 1.3.1
+
+- **Fixed: check marks were too small when the grid lists names.** They're now as big as when it
+  shows icons.
+
 ## 1.3.0
 
 - **The grid shows names by default.** The round button at the top left of the window switches it
