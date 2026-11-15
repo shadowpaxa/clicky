@@ -223,10 +223,13 @@ local function NewFrame(world, name, parent, template, kind)
 		function frame:GetEditBox() return self.ScrollBox.EditBox end
 		function frame:SetText(text) self.ScrollBox.EditBox:SetText(text) end
 		function frame:GetText() return self.ScrollBox.EditBox:GetText() end
-	elseif template == "UICheckButtonTemplate" then
-		-- Its label, parentKey Text (CheckButtonTemplates.xml:50-64). A click ticks or unticks it,
-		-- then runs OnClick (warcraft.wiki.gg Widget API CheckButton).
-		frame.Text = NewFrame(world, nil, frame, nil, "FontString")
+	elseif template == "UICheckButtonTemplate" or template == "MinimalCheckboxTemplate" then
+		-- UICheckButtonTemplate's label, parentKey Text (CheckButtonTemplates.xml:50-64);
+		-- MinimalCheckboxTemplate (CheckButtonTemplates.xml:66-76) has none, only its textures. A click
+		-- ticks or unticks it, then runs OnClick (warcraft.wiki.gg Widget API CheckButton).
+		if template == "UICheckButtonTemplate" then
+			frame.Text = NewFrame(world, nil, frame, nil, "FontString")
+		end
 		function frame:SetChecked(checked) self.checked = checked == true end
 		function frame:GetChecked() return self.checked == true end
 		function frame:Click()
@@ -455,6 +458,13 @@ function Frame:GetAttribute(key) return self.attributes[key] end
 -- A button that never registered gets a left button up click (warcraft.wiki.gg API Button
 -- RegisterForClicks).
 function Frame:RegisterForClicks(...) self.clicks = { ... } end
+
+-- Button's Disable, Enable and IsEnabled (warcraft.wiki.gg API_Button_Disable, API_Button_Enable,
+-- API_Button_IsEnabled); a button starts enabled. Whether a disabled button still gets clicks isn't
+-- stubbed: no Blizzard source shows it, so Clicky doesn't rely on it (Grid.lua's Select Mode box).
+TYPED.Disable = { class = "Button", fn = function(self) self.disabled = true end }
+TYPED.Enable = { class = "Button", fn = function(self) self.disabled = nil end }
+TYPED.IsEnabled = { class = "Button", fn = function(self) return not self.disabled end }
 
 local function ReceivesClick(frame, button, down)
 	local suffix = down and "Down" or "Up"

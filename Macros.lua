@@ -15,10 +15,15 @@
 --                                          macro's noun ("toys", "mounts", "pets"), "items" for the
 --                                          rest
 --   ns.GetCandidates(m, allowRepeat)       the keys a click can pick from now
---   ns.SetEntry(m, key, inMacro)           -> true | nil, reason   a built-in macro: the star of an
---                                          entry of its kind is set or cleared (works in combat);
---                                          another kind, or a star Clicky can't change, is refused
---   ns.MakeMacro(name, key)                -> macro | nil, reason
+--   ns.SetEntry(m, key, inMacro)           -> true | nil, reason   key is a key or an array of keys;
+--                                          a built-in macro: the star of each entry of its kind is set
+--                                          or cleared (works in combat); another kind, or a star
+--                                          Clicky can't change, is refused, and the whole change with
+--                                          it. Another macro: one write; refused whole if it would hold
+--                                          more than ns.MACRO_ENTRY_CAP. A repeated key counts once
+--   ns.MakeMacro(name, key)                -> macro | nil, reason   key is a key or an array of keys
+--                                          (the icon is the first's), at least one and at most
+--                                          ns.MACRO_ENTRY_CAP different ones
 --   ns.RenameMacro(m, name), ns.DeleteMacro(m)   -> true | nil, reason
 --   ns.SetMacroIcon(m, key)                -> true | nil, reason   m's icon in /macro becomes entry
 --                                          key's; the macro's items and name stay as they are
@@ -670,20 +675,37 @@ local function FindBuiltinRecord(m)
 	return ns.FindBuiltinMacro(m.id), "That macro is gone."
 end
 
-function ns.SetEntry(m, key, inMacro)
+-- A key or an array of keys, as an array.
+local function KeyList(keys)
+	if type(keys) == "table" then
+		return keys
+	end
+	return { keys }
+end
+
+function ns.SetEntry(m, keys, inMacro)
+	keys = KeyList(keys)
 	inMacro = inMacro and true or false
 	if m.builtin then
-		if ns.EntryKind(key) ~= m.kind then
-			return nil, ("%s holds only the %s you star in the %s."):format(m.name, m.noun, m.journal)
-		end
-		-- A built-in macro is the game's stars, so this is a star, not a macro write: it works in
-		-- combat, as the grid's star does.
-		if ns.IsEntryFavorite(key) ~= inMacro then
-			local ok, err = ns.CanFavoriteEntry(key)
-			if not ok then
-				ns.Trace("[%s] star %s refused: %s", m.name, tostring(key), err)
-				return nil, err
+		-- All or nothing, as a macro's one write is: every entry is checked before any is starred.
+		local toChange, seen = {}, {}
+		for _, key in ipairs(keys) do
+			if ns.EntryKind(key) ~= m.kind then
+				return nil, ("%s holds only the %s you star in the %s."):format(m.name, m.noun, m.journal)
 			end
+			-- A built-in macro is the game's stars, so this is a star, not a macro write: it works in
+			-- combat, as the grid's star does.
+			if not seen[key] and ns.IsEntryFavorite(key) ~= inMacro then
+				local ok, err = ns.CanFavoriteEntry(key)
+				if not ok then
+					ns.Trace("[%s] star %s refused: %s", m.name, tostring(key), err)
+					return nil, err
+				end
+				toChange[#toChange + 1] = key
+			end
+			seen[key] = true
+		end
+		for _, key in ipairs(toChange) do
 			ns.SetEntryFavorite(key, inMacro)
 		end
 		return true
@@ -692,18 +714,27 @@ function ns.SetEntry(m, key, inMacro)
 	if not ok then
 		return nil, err
 	end
-	if HasEntry(m, key) == inMacro then
-		return true
-	end
-	if inMacro and CountEntries(m) >= ns.MACRO_ENTRY_CAP then
-		ns.Trace("[%s] add %s refused: full", m.name, key)
-		return nil, ("%s is full: a macro holds up to %d items."):format(m.name, ns.MACRO_ENTRY_CAP)
-	end
-	local entries = {}
+	local entries, changed, count = {}, 0, CountEntries(m)
 	for id in pairs(m.entries) do
 		entries[id] = true
 	end
-	entries[key] = inMacro or nil
+	for _, key in ipairs(keys) do
+		if (entries[key] == true) ~= inMacro then
+			entries[key] = inMacro or nil
+			changed = changed + 1
+		end
+	end
+	if changed == 0 then
+		return true
+	end
+	if inMacro and count + changed > ns.MACRO_ENTRY_CAP then
+		ns.Trace("[%s] add %d entries refused: full", m.name, changed)
+		if count >= ns.MACRO_ENTRY_CAP then
+			return nil, ("%s is full: a macro holds up to %d items."):format(m.name, ns.MACRO_ENTRY_CAP)
+		end
+		return nil, ("%s has room for %d more: a macro holds up to %d items."):format(m.name,
+			ns.MACRO_ENTRY_CAP - count, ns.MACRO_ENTRY_CAP)
+	end
 	local rec
 	rec, err = FindRecord(m)
 	ok = false
@@ -711,17 +742,33 @@ function ns.SetEntry(m, key, inMacro)
 		ok, err = Save(m, rec, entries)
 	end
 	if not ok then
-		ns.Trace("[%s] %s entry %s refused: %s", m.name, inMacro and "add" or "remove", key, err)
+		ns.Trace("[%s] %s %d entries refused: %s", m.name, inMacro and "add" or "remove", changed, err)
 		return nil, err
 	end
-	ns.Trace("[%s] %s entry %s", m.name, inMacro and "add" or "remove", key)
+	ns.Trace("[%s] %s %d entries", m.name, inMacro and "add" or "remove", changed)
 	ns.Sync("edit")
 	return true
 end
 
-function ns.MakeMacro(name, key)
+function ns.MakeMacro(name, keys)
 	if InCombatLockdown() then
 		return nil, ns.COMBAT_ERROR
+	end
+	keys = KeyList(keys)
+	local entries, distinct = {}, 0
+	for _, key in ipairs(keys) do
+		if not entries[key] then
+			entries[key] = true
+			distinct = distinct + 1
+		end
+	end
+	if distinct == 0 then
+		ns.Trace("[macro] make refused: no entries")
+		return nil, "Pick at least one item for the macro."
+	end
+	if distinct > ns.MACRO_ENTRY_CAP then
+		ns.Trace("[macro] make refused: %d entries", distinct)
+		return nil, ("A macro holds up to %d items."):format(ns.MACRO_ENTRY_CAP)
 	end
 	local err
 	name, err = CheckName(name, macros)
@@ -730,19 +777,19 @@ function ns.MakeMacro(name, key)
 		return nil, err
 	end
 	local data
-	data, err = Encode({ [key] = true })
+	data, err = Encode(entries)
 	if not data then
 		ns.Trace("[macro] make refused: %s", err)
 		return nil, err
 	end
 	local id = NewCode()
-	local icon = ns.EntryIcon(key)
+	local icon = ns.EntryIcon(keys[1])
 	local index
 	index, err = ns.CreateGeneralMacro(name, icon or ns.FAVORITES_ICON, ns.NewBody(id, data))
 	if not index then
 		return nil, err
 	end
-	ns.Trace("[%s] made, id %s, button %s, first entry %s", name, id, ns.ButtonName(id), key)
+	ns.Trace("[%s] made, id %s, button %s, %d entries", name, id, ns.ButtonName(id), distinct)
 	ns.expanded[id] = true
 	ns.Sync("make")
 	return macros[id]

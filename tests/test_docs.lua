@@ -242,6 +242,26 @@ describe("README.md", function()
 		end
 	end)
 
+	it("Good to know: Select Mode and Select All add many at once from a right-click", function()
+		local mode, all = Says("check%s+%*%*([^*]+)%*%*%s+above%s+the%s+grid,%s+click%s+the%s+ones%s+you%s+want%s+%(or%s+"
+			.. "%*%*([^*]+)%*%*%),%s+then%s+right%-click%s+one%s+of%s+them%s+and%s+tick%s+your%s+macro",
+			"how to add many at once")
+		mode, all = mode:gsub("%s+", " "), all:gsub("%s+", " ")
+		local world = World()
+		local m = assert(world.ns.MakeMacro("Illusion", PIRATE))
+		assert(world.ns.SetEntry(m, PIRATE, false))
+		world:LoadCollections()
+		world:OpenToyBox()
+		local grid = world.env.ClickyGrid
+		eq(grid.selectButton.label.text, mode, "the checkbox's label")
+		world:MouseClick(grid.selectButton, "LeftButton")
+		eq(grid.selectAllButton.text, all, "the button beside it")
+		world:MouseClick(grid.selectAllButton, "LeftButton")
+		world:MouseClick(grid.buttons[1], "RightButton")
+		world:ChooseMenuEntry("Illusion")
+		assert.are.same({ [PIRATE] = true, [ORB] = true }, world.ns.MacroEntries(m), "both in the macro")
+	end)
+
 	it("Pets: a click doesn't pick the pet you already have out, and prefers a starred one", function()
 		Says("never%s+the%s+one%s+that's%s+already%s+out", "the pet that's out isn't picked")
 		Says("a%s+starred%s+one%s+first", "a starred pet first")

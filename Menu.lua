@@ -1,6 +1,7 @@
 -- Right-click menus: an entry's menu (a toy's, mount's, pet's, spell's or item's, in Clicky's grid
 -- and its panel), the macro menu, and the dialogs they open.
---   ns.OpenEntryMenu(owner, key), ns.OpenMacroEntryMenu(owner, m, key), ns.OpenMacroMenu(owner, m)
+--   ns.OpenEntryMenu(owner, key), ns.OpenMacroEntryMenu(owner, m, key), ns.OpenMacroMenu(owner, m),
+--   ns.OpenSelectionMenu(owner, keys)
 --                                 key is an entry's key (Entries.lua). The grid's entry menu: the
 --                                 star and a checkbox per macro. The panel's menu for an entry
 --                                 listed under macro m is about that item in m only: "Use as icon
@@ -9,7 +10,10 @@
 --                                 a macro's menu: Rename, Delete, Copy /click line, and Open in
 --                                 /macro once the macro exists there (a built-in one's may not
 --                                 yet). Only toys, mounts and pets have the star (Entries.lua), and
---                                 the built-in macros are those stars
+--                                 the built-in macros are those stars. The selection menu (the grid's
+--                                 select mode) is titled "<n> selected", has no star, and its
+--                                 checkboxes and "Add to new macro..." act on every key in keys;
+--                                 with no keys it isn't opened
 
 local _, ns = ...
 
@@ -27,15 +31,22 @@ end
 -- the entry is in its macro (CreateCheckbox's response is MenuResponse.Refresh,
 -- Blizzard_Menu/MenuTemplates.lua), so an entry can be put in several macros in one go. A refused
 -- change (combat, a full macro) shows why and leaves the checkbox as it was.
-local function AddMacroEntries(rootDescription, key)
-	rootDescription:CreateDivider()
-	rootDescription:CreateTitle("Clicky macros")
+local function AddMacroEntries(rootDescription, keys, title)
+	rootDescription:CreateTitle(title)
+	local function AllIn(m)
+		for _, key in ipairs(keys) do
+			if not ns.HasEntry(m, key) then
+				return false
+			end
+		end
+		return true
+	end
 	for _, m in ipairs(ns.GetMacros()) do
 		if not m.builtin and not ns.Unreadable(m) then
 			rootDescription:CreateCheckbox(m.name, function()
-				return ns.HasEntry(m, key)
+				return AllIn(m)
 			end, function()
-				local ok, err = ns.SetEntry(m, key, not ns.HasEntry(m, key))
+				local ok, err = ns.SetEntry(m, keys, not AllIn(m))
 				if not ok then
 					ns.ShowError(err)
 				end
@@ -43,7 +54,7 @@ local function AddMacroEntries(rootDescription, key)
 		end
 	end
 	rootDescription:CreateButton("Add to new macro...", function()
-		ShowDialog("CLICKY_NEW_MACRO", nil, { key = key })
+		ShowDialog("CLICKY_NEW_MACRO", nil, { keys = keys })
 	end)
 end
 
@@ -58,7 +69,20 @@ function ns.OpenEntryMenu(owner, key)
 				ns.SetEntryFavorite(key, not favorite)
 			end)
 		end
-		AddMacroEntries(rootDescription, key)
+		rootDescription:CreateDivider()
+		AddMacroEntries(rootDescription, { key }, "Clicky macros")
+	end)
+end
+
+-- keys is a snapshot array: the selection may change while the menu is open. With none there's no
+-- menu: every macro would read as holding all of them.
+function ns.OpenSelectionMenu(owner, keys)
+	if #keys == 0 then
+		ns.Trace("[menu] no selection menu: nothing selected")
+		return
+	end
+	MenuUtil.CreateContextMenu(owner, function(_, rootDescription)
+		AddMacroEntries(rootDescription, keys, ("%d selected"):format(#keys))
 	end)
 end
 
@@ -144,7 +168,7 @@ end
 
 StaticPopupDialogs.CLICKY_NEW_MACRO = NameDialog("Name the new macro:", "Create",
 	function() return "" end,
-	function(data, name) return ns.MakeMacro(name, data.key) end)
+	function(data, name) return ns.MakeMacro(name, data.keys) end)
 
 StaticPopupDialogs.CLICKY_RENAME_MACRO = NameDialog("Rename %s to:", "Rename",
 	function(data) return data.macro.name end,

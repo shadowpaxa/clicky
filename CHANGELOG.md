@@ -1,5 +1,11 @@
 # Clicky
 
+## 1.3.0
+
+- **Add many items to a macro at once.** Check **Select Mode** above the grid, click the ones you
+  want (or **Select All**), then right-click one of them and tick your macro, or choose **Add to
+  new macro...**.
+
 ## 1.2.0
 
 - **Favorite Mounts and Favorite Pets are new, and Favorites is now Favorite Toys.** Star mounts

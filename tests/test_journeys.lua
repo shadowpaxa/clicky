@@ -4088,6 +4088,520 @@ describe("journeys", function()
 			eq(menus, 1, "a plain right click does")
 		end)
 
+		-- List view (Grid.lua): the grid as rows of icon and name; the session starts in it.
+		-- Select mode (Grid.lua): many entries into a macro at once. The journeys: 4 (the macro
+		-- menu's checkboxes), 15 (the grid).
+		describe("19. Add many at once", function()
+			-- The player ticking or unticking the Select Mode box.
+			local function Check(world) world:MouseClick(world.env.ClickySelect) end
+
+			local function ClickTab(world, index)
+				local tab = world.env.ClickyGrid.Tabs[index]
+				tab.scripts.OnClick(tab, "LeftButton", false)
+			end
+
+			-- Plain left clicks on the buttons of these toys, which are in view.
+			local function Select(world, ids)
+				for _, id in ipairs(ids) do world:MouseClick(ButtonFor(world, id)) end
+			end
+
+			local function Range(from, to)
+				local ids = {}
+				for id = from, to do ids[#ids + 1] = id end
+				return ids
+			end
+
+			-- What a macro holds, as item IDs in order.
+			local function Held(world, name)
+				local keys = { unpack(world.ns.GetMacroEntries(Macro(world, name), true)) }
+				table.sort(keys)
+				return keys
+			end
+
+			-- How many buttons have the toy action, and how many have an entry and none, over every
+			-- button the grid made, shown or not.
+			local function Actions(world)
+				local with, without = 0, 0
+				for _, button in ipairs(world.env.ClickyGrid.buttons) do
+					if button.entry then
+						if button:GetAttribute("type1") == "toy" and button:GetAttribute("toy") == button.entry then
+							with = with + 1
+						elseif button:GetAttribute("type1") == nil and button:GetAttribute("toy") == nil then
+							without = without + 1
+						else
+							error("a button with half an action: " .. tostring(button.entry))
+						end
+					end
+				end
+				return with, without
+			end
+
+			local function Glowing(world)
+				local n = 0
+				for _, button in ipairs(Shown(world)) do
+					if button.selected:IsShown() then n = n + 1 end
+				end
+				return n
+			end
+
+			-- The keys the selection's menu would act on: a right click on a selected button in view,
+			-- with the menu itself replaced.
+			local function Selection(world, inListedOrder)
+				local keys
+				local menu = world.ns.OpenSelectionMenu
+				world.ns.OpenSelectionMenu = function(_, selection) keys = selection end
+				for _, button in ipairs(Shown(world)) do
+					if button.selected:IsShown() then
+						world:MouseClick(button, "RightButton")
+						break
+					end
+				end
+				world.ns.OpenSelectionMenu = menu
+				keys = keys or {}
+				if not inListedOrder then table.sort(keys) end
+				return keys
+			end
+
+			local function SelectAllText(world) return world.env.ClickySelectAll:GetText() end
+
+			-- The menu as the player reads it: "<title>", "[x] macro", "[ ] macro", "> button".
+			local function MenuRows(world)
+				local rows = {}
+				for _, entry in ipairs(world.menu.entries) do
+					if entry.kind == "CreateTitle" then
+						rows[#rows + 1] = entry.text
+					elseif entry.kind == "CreateCheckbox" then
+						rows[#rows + 1] = (entry.args[1]() and "[x] " or "[ ] ") .. entry.text
+					elseif entry.kind == "CreateButton" and entry.text == "Add to new macro..." then
+						rows[#rows + 1] = "> " .. entry.text
+					end
+				end
+				return rows
+			end
+
+			for _, exit in ipairs({
+				{ "unticking the box", function(world) Check(world) end },
+				{ "the window closing", function(world) world:CloseToyBox() end },
+				{ "combat starting", function(world) world:EnterCombat() end },
+			}) do
+				it("the buttons don't use their toys while selecting, scrolled or not, and " .. exit[1] .. " gives the toys back", function()
+					local world = GridWorld(200)
+					list({ Actions(world) }, { 96, 0 }, "before")
+					Check(world)
+					ok(world.env.ClickySelect:GetChecked())
+					list({ Actions(world) }, { 0, 96 }, "while selecting")
+					Select(world, { 1001 })
+					world.used = {}
+					world:MouseClick(ButtonFor(world, 1002))
+					list(world.used, {}, "a click uses nothing")
+					Wheel(world, -1, 3)
+					ok(TopRow(world) > 1, "scrolled")
+					eq(select(1, Actions(world)), 0, "scrolled, still none")
+					exit[2](world)
+					ok(not world.env.ClickySelect:GetChecked(), "the box is ticked off")
+					ok(not world.env.ClickySelectAll:IsShown(), "no Select All")
+					local with, without = Actions(world)
+					ok(with > 0 and without == 0, "the toys are back, though the grid may be hidden")
+					if exit[1] == "unticking the box" then
+						ClickAll(world, "after select mode")
+						eq(Glowing(world), 0)
+					end
+					list(world:TakeErrors(), {})
+				end)
+			end
+
+			it("select mode on, the window closed, combat, the window shown again: the buttons use their toys", function()
+				local world = GridWorld(200)
+				Check(world)
+				Select(world, { 1001 })
+				world:CloseToyBox()
+				world:EnterCombat()
+				world:OpenToyBox()
+				ok(not world.env.ClickySelect:GetChecked())
+				ok(not world.env.ClickySelect:IsEnabled(), "the box is off limits in combat")
+				list({ Actions(world) }, { 96, 0 }, "the redraw waits for combat's end, so the buttons already had their toys")
+				ClickAll(world, "in combat")
+				world:LeaveCombat()
+				world:Advance(1)
+				ok(world.env.ClickySelect:IsEnabled())
+				ClickAll(world, "after combat")
+				eq(Glowing(world), 0)
+				list(world:TakeErrors(), {})
+			end)
+
+			it("combat ends select mode and the selection; the box can't be ticked in combat, and can after", function()
+				local world = GridWorld(20)
+				Check(world)
+				Select(world, { 1001, 1002 })
+				eq(SelectAllText(world), "Deselect All")
+				world:EnterCombat()
+				ok(not world.env.ClickySelect:GetChecked())
+				ok(not world.env.ClickySelect:IsEnabled())
+				ok(not world.env.ClickySelectAll:IsShown())
+				eq(Glowing(world), 0, "nothing is marked")
+				Check(world)
+				ok(not world.env.ClickySelect:GetChecked(), "a click in combat doesn't check the box")
+				list({ Actions(world) }, { 20, 0 })
+				world:LeaveCombat()
+				world:Advance(1)
+				ok(world.env.ClickySelect:IsEnabled())
+				Check(world)
+				ok(world.env.ClickySelect:GetChecked())
+				eq(SelectAllText(world), "Select All", "nothing is still selected")
+				list({ Actions(world) }, { 0, 20 })
+				list(world:TakeErrors(), {})
+			end)
+
+			it("a click selects an owned toy, even one in its gift wrap, which stays wrapped; a toy not owned can't be selected; a link is shift", function()
+				local toys = ManyToys(20)
+				toys[3].fanfare = true
+				toys[4].owned = false
+				local world = GridWorld(toys)
+				world:GridFilterMenu()[2].toggle()
+				world:Advance(1)
+				Check(world)
+				eq(SelectAllText(world), "Select All")
+				world:MouseClick(ButtonFor(world, 1001))
+				ok(ButtonFor(world, 1001).selected:IsShown(), "selected")
+				list(world.used, {}, "and not used")
+				eq(SelectAllText(world), "Deselect All")
+				world:MouseClick(ButtonFor(world, 1001))
+				ok(not ButtonFor(world, 1001).selected:IsShown(), "a second click deselects")
+				eq(SelectAllText(world), "Select All")
+				world:MouseClick(ButtonFor(world, 1003))
+				ok(ButtonFor(world, 1003).selected:IsShown(), "a gift-wrapped toy is selected")
+				ok(world.ns.IsEntryWrapped(1003), "and not opened")
+				ok(ButtonFor(world, 1003).new:IsShown(), "still NEW")
+				world:MouseClick(ButtonFor(world, 1004))
+				ok(not ButtonFor(world, 1004).selected:IsShown(), "a toy not owned isn't")
+				list(Selection(world), { 1003 })
+				world.keys.shift = true
+				world:MouseClick(ButtonFor(world, 1005))
+				world.keys.shift = false
+				list(world.chat, { world.env.C_ToyBox.GetToyLink(1005) }, "shift links as outside select mode")
+				ok(not ButtonFor(world, 1005).selected:IsShown())
+				world.chat = {}
+				for _, key in ipairs({ "ctrl", "alt" }) do
+					world.keys[key] = true
+					world:MouseClick(ButtonFor(world, 1005))
+					world.keys[key] = false
+				end
+				world:MouseClick(ButtonFor(world, 1005), "MiddleButton")
+				list(world.chat, {})
+				ok(not ButtonFor(world, 1005).selected:IsShown(), "ctrl, alt and the middle button do nothing")
+				list(world.used, {})
+				list(world:TakeErrors(), {})
+			end)
+
+			it("Select All takes every owned toy the tab lists, those out of view too, and Deselect All clears but stays in select mode", function()
+				local world = GridWorld(200)
+				world:GridFilterMenu()[2].toggle() -- lists the Wand, which the player doesn't own
+				world:Advance(1)
+				Check(world)
+				ok(world.env.ClickySelectAll:IsShown())
+				world:MouseClick(world.env.ClickySelectAll)
+				eq(SelectAllText(world), "Deselect All")
+				local keys = Selection(world, true)
+				eq(#keys, 200, "all the toys owned")
+				hasNot(keys, WAND, "the Wand isn't owned")
+				list({ keys[1], keys[2], keys[3], keys[200] }, { 1007, 1050, 1120, 1200 }, "in the order listed")
+				Wheel(world, -1, 10)
+				ok(TopRow(world) > 8, "scrolled to rows that weren't in view")
+				ok(ButtonFor(world, 1200).selected:IsShown(), "an entry that was out of view is selected")
+				ok(not ButtonFor(world, WAND).selected:IsShown())
+				world:MouseClick(world.env.ClickySelectAll)
+				eq(SelectAllText(world), "Select All")
+				eq(Glowing(world), 0)
+				list(Selection(world), {})
+				ok(world.env.ClickySelect:GetChecked(), "still in select mode")
+				eq(select(1, Actions(world)), 0, "still no actions")
+				-- Only what the search lists.
+				world.env.ClickyGridSearch:SetText("Toy 01")
+				world:MouseClick(world.env.ClickySelectAll)
+				list(Selection(world), Range(1010, 1019))
+				list(world:TakeErrors(), {})
+			end)
+
+			it("a search drops the selected toys it no longer lists, and select mode stays on", function()
+				local world = GridWorld(200)
+				Check(world)
+				world:MouseClick(world.env.ClickySelectAll)
+				eq(#Selection(world), 200)
+				world.env.ClickyGridSearch:SetText("Toy 01")
+				list(Selection(world), Range(1010, 1019), "only what's listed")
+				eq(SelectAllText(world), "Deselect All")
+				world.env.ClickyGridSearch:SetText("")
+				list(Selection(world), Range(1010, 1019), "clearing the search doesn't bring the rest back")
+				world.env.ClickyGridSearch:SetText("Toy 012")
+				list(Selection(world), { 1012 })
+				world.env.ClickyGridSearch:SetText("nothing like it")
+				eq(SelectAllText(world), "Select All", "nothing left")
+				list(world:TakeErrors(), {})
+			end)
+
+			it("19. Switching tabs ends select mode: the box is unchecked and the selection is gone", function()
+				local world = GridWorld(200)
+				Check(world)
+				Select(world, { 1001, 1002 })
+				ClickTab(world, 2)
+				ok(not world.env.ClickySelect:GetChecked(), "the box is unchecked")
+				ok(not world.env.ClickySelectAll:IsShown())
+				ClickTab(world, 1)
+				eq(Glowing(world), 0)
+				list(Selection(world), {})
+				ok(not world.env.ClickySelect:GetChecked())
+				list({ Actions(world) }, { 96, 0 }, "the toys are used by a click again")
+				Check(world)
+				list(Selection(world), {}, "ticking the box again starts empty")
+				list(world:TakeErrors(), {})
+			end)
+
+			it("the selection's menu adds exactly the toys a macro lacks, takes them all out of a macro that has them all, and another computer reads it", function()
+				local world = GridWorld(20)
+				MakeMacro(world, 1001, "Mix")
+				AddTo(world, 1002, "Mix")
+				AddTo(world, 1010, "Mix")
+				MakeMacro(world, 1020, "Other")
+				Check(world)
+				Select(world, { 1001, 1002, 1003 })
+				world:MouseClick(ButtonFor(world, 1002), "RightButton")
+				list(MenuRows(world), { "3 selected", "[ ] Mix", "[ ] Other", "> Add to new macro..." },
+					"no star, no built-in macro; Mix lacks 1003")
+				world:ChooseMenuEntry("Mix")
+				list(Held(world, "Mix"), { 1001, 1002, 1003, 1010 }, "adds the one it lacked")
+				list(Held(world, "Other"), { 1020 })
+				ok(#world:FindMacroByName("Mix").body <= 255)
+				local elsewhere = NextLogin(world)
+				list(Held(elsewhere, "Mix"), { 1001, 1002, 1003, 1010 }, "another computer reads exactly those")
+				world:MouseClick(ButtonFor(world, 1002), "RightButton")
+				list(MenuRows(world), { "3 selected", "[x] Mix", "[ ] Other", "> Add to new macro..." })
+				world:ChooseMenuEntry("Mix")
+				list(Held(world, "Mix"), { 1010 }, "a checked box takes all three out")
+				list(Held(NextLogin(world), "Mix"), { 1010 })
+				world:ChooseMenuEntry("Mix")
+				list(Held(world, "Mix"), { 1001, 1002, 1003, 1010 }, "and puts them back")
+				list(Selection(world), { 1001, 1002, 1003 }, "the selection is kept")
+				list(world:TakeErrors(), {})
+			end)
+
+			it("a right click on a toy that isn't selected opens its own menu, which changes only that toy", function()
+				local world = GridWorld(20)
+				MakeMacro(world, 1020, "Other")
+				Check(world)
+				Select(world, { 1001, 1002 })
+				world:MouseClick(ButtonFor(world, 1005), "RightButton")
+				local rows = MenuRows(world)
+				eq(rows[1], "Clicky macros", "not the selection's menu")
+				world:ChooseMenuEntry("Other")
+				list(Held(world, "Other"), { 1005, 1020 })
+				list(Selection(world), { 1001, 1002 }, "the selection is as it was")
+				list(world:TakeErrors(), {})
+			end)
+
+			-- A macro holding `held`, and the toys `adds` selected, as the grid shows them.
+			local function Pending(held, adds)
+				local world = GridWorld(ManyToys(120))
+				assert(world.ns.MakeMacro("Big", held))
+				Check(world)
+				Select(world, adds)
+				world:MouseClick(ButtonFor(world, adds[1]), "RightButton")
+				return world
+			end
+
+			local function Union(a, b)
+				local seen, out = {}, {}
+				for _, ids in ipairs({ a, b }) do
+					for _, id in ipairs(ids) do
+						if not seen[id] then seen[id] = true out[#out + 1] = id end
+					end
+				end
+				table.sort(out)
+				return out
+			end
+
+			it("a macro takes up to 100 toys at once: 90 and 10 fit, 95 with 5 of them already in fit", function()
+				for _, case in ipairs({
+					{ Range(1021, 1110), Range(1001, 1010), "90 and 10" },
+					{ Range(1002, 1100), { 1001 }, "99 and 1" },
+					{ Range(1011, 1105), Range(1006, 1015), "95 and 10, 5 of them in" },
+				}) do
+					local world = Pending(case[1], case[2])
+					world:ChooseMenuEntry("Big")
+					eq(#Held(world, "Big"), 100, case[3])
+					list(Held(world, "Big"), Union(case[1], case[2]), case[3])
+					list(world:TakeErrors(), {}, case[3])
+					list(Held(NextLogin(world), "Big"), Union(case[1], case[2]), case[3] .. ", read elsewhere")
+				end
+			end)
+
+			it("a macro isn't changed at all by more toys than it has room for, and says how many fit", function()
+				for _, case in ipairs({
+					{ Range(1021, 1110), Range(1001, 1011), "Big has room for 10 more: a macro holds up to 100 items.", "90 and 11" },
+					{ Range(1003, 1101), { 1001, 1002 }, "Big has room for 1 more: a macro holds up to 100 items.", "99 and 2" },
+					{ Range(1002, 1101), { 1001 }, "Big is full: a macro holds up to 100 items.", "100 and 1" },
+					{ Range(1011, 1110), Range(1001, 1010), "Big is full: a macro holds up to 100 items.", "100 and 10" },
+				}) do
+					local world = Pending(case[1], case[2])
+					local body = world:FindMacroByName("Big").body
+					world:ChooseMenuEntry("Big")
+					list(world:TakeErrors(), { case[3] }, case[4])
+					eq(world:FindMacroByName("Big").body, body, case[4] .. ": the macro is as it was")
+					list(Held(world, "Big"), case[1], case[4])
+					ok(not world.menu.entries[2].args[1](), case[4] .. ": the box stays unticked")
+					list(Selection(world), case[2], case[4] .. ": the selection is kept")
+				end
+			end)
+
+			it("a refused change in combat leaves the macro as it was; a macro made at once holds up to 100 toys", function()
+				local world = GridWorld(ManyToys(120))
+				local ns = world.ns
+				local many = assert(ns.MakeMacro("Many", Range(1001, 1100)))
+				list(Held(world, "Many"), Range(1001, 1100), "100 toys")
+				local macros = #world.macros
+				list({ ns.MakeMacro("Too many", Range(1001, 1101)) }, { nil, "A macro holds up to 100 items." })
+				eq(#world.macros, macros, "nothing is made")
+				eq(world:FindMacroByName("Too many"), nil)
+				local few = assert(ns.MakeMacro("Few", { 1003, 1001 }))
+				list(Held(world, "Few"), { 1001, 1003 })
+				eq(few.name, "Few")
+				world:EnterCombat()
+				list({ ns.SetEntry(few, { 1005, 1006 }, true) }, { nil, COMBAT })
+				list({ ns.MakeMacro("Combat", { 1005, 1006 }) }, { nil, COMBAT })
+				list(Held(world, "Few"), { 1001, 1003 })
+				eq(#world.macros, macros + 1)
+				world:LeaveCombat()
+				assert(ns.SetEntry(many, { 1101, 1102 }, false)) -- nothing to take out
+				list(Held(world, "Many"), Range(1001, 1100))
+			end)
+
+			it("19. a macro made from no toys is refused with a reason; repeated toys count once against the 100", function()
+				local world = GridWorld(ManyToys(120))
+				local ns = world.ns
+				local macros = #world.macros
+				list({ ns.MakeMacro("Nothing", {}) }, { nil, "Pick at least one item for the macro." })
+				list({ ns.MakeMacro("Nothing", nil) }, { nil, "Pick at least one item for the macro." })
+				eq(#world.macros, macros, "nothing is made")
+				-- 100 different toys with the first listed again: 101 keys, 100 toys.
+				local keys = Range(1001, 1100)
+				keys[#keys + 1] = 1001
+				assert(ns.MakeMacro("Full", keys))
+				list(Held(world, "Full"), Range(1001, 1100), "100 toys, made")
+				keys = Range(1001, 1101)
+				keys[#keys + 1] = 1001
+				list({ ns.MakeMacro("Over", keys) }, { nil, "A macro holds up to 100 items." }, "101 different")
+				eq(world:FindMacroByName("Over"), nil)
+				-- Adding with repeats into the room for the different ones.
+				local ninety = assert(ns.MakeMacro("Ninety", Range(1021, 1110)))
+				assert(ns.SetEntry(ninety, { 1001, 1002, 1001, 1003, 1002, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1010 }, true))
+				list(Held(world, "Ninety"), Union(Range(1021, 1110), Range(1001, 1010)), "10 different fit")
+				-- Taking out with repeats.
+				assert(ns.SetEntry(ninety, { 1001, 1001, 1002 }, false))
+				eq(#Held(world, "Ninety"), 98)
+				-- Two different ones in a macro with room for one: refused whole, though listed three times.
+				assert(ns.SetEntry(ninety, { 1001 }, true))
+				local body = world:FindMacroByName("Ninety").body
+				list({ ns.SetEntry(ninety, { 1011, 1012, 1011 }, true) },
+					{ nil, "Ninety has room for 1 more: a macro holds up to 100 items." })
+				eq(world:FindMacroByName("Ninety").body, body, "the macro is as it was")
+			end)
+
+			it("19. many at once: an unknown item anywhere refuses the whole change; kinds can mix; none changes nothing", function()
+				local toyList = Range(1001, 1010)
+				toyList[#toyList + 1] = "s500"
+				local world = World({ toys = ManyToys(10), spells = { { id = 500, name = "Path of the Fire" } }, toyList = toyList })
+				local ns = world.ns
+				local mix = assert(ns.MakeMacro("Mix", { 1001, "s500" }))
+				ok(ns.HasEntry(mix, 1001) and ns.HasEntry(mix, "s500"), "a toy and a spell in one macro")
+				local body = world:FindMacroByName("Mix").body
+				local unknown = "Clicky doesn't know this item yet. Update Clicky."
+				list({ ns.SetEntry(mix, { 1002, 9999, 1003 }, true) }, { nil, unknown })
+				eq(world:FindMacroByName("Mix").body, body, "neither known toy was added")
+				list({ ns.MakeMacro("Bad", { 1002, 9999 }) }, { nil, unknown })
+				eq(world:FindMacroByName("Bad"), nil, "nothing is made")
+				assert(ns.SetEntry(mix, {}, true))
+				assert(ns.SetEntry(mix, {}, false))
+				eq(world:FindMacroByName("Mix").body, body, "an empty list changes nothing")
+				list(world:TakeErrors(), {})
+			end)
+
+			it("the selection's menu isn't opened for an empty selection", function()
+				local world = GridWorld(20)
+				world.ns.OpenSelectionMenu(world.env.ClickyGrid.buttons[1], {})
+				eq(world.menu, nil, "no menu")
+				list(world:TakeErrors(), {})
+			end)
+
+			it("Add to new macro... in the selection's menu makes one macro holding exactly the selection", function()
+				local world = GridWorld(20)
+				Check(world)
+				Select(world, { 1005, 1002, 1011 })
+				local macros = #world.macros
+				world:MouseClick(ButtonFor(world, 1002), "RightButton")
+				world:ChooseMenuEntry("Add to new macro...")
+				world:TypeInDialog("Bunch")
+				world:ClickDialogButton(1)
+				list(Held(world, "Bunch"), { 1002, 1005, 1011 })
+				eq(#world.macros, macros + 1, "one macro")
+				-- Toy 1002 is the first the tab lists of the three; each toy has its own icon.
+				local icon
+				for _, macro in ipairs(world.macros) do
+					if macro.name == "Bunch" then icon = macro.icon end
+				end
+				eq(icon, world.ns.EntryIcon(1002), "the first selected one's icon")
+				ok(icon ~= world.ns.EntryIcon(1011), "not the last one's")
+				list(Held(NextLogin(world), "Bunch"), { 1002, 1005, 1011 }, "read elsewhere")
+				list(world:TakeErrors(), {})
+			end)
+
+			it("a toy unlearned while selected leaves the selection, though Not Collected still lists it", function()
+				local world = GridWorld(20)
+				world:GridFilterMenu()[2].toggle()
+				Check(world)
+				Select(world, { 1001, 1002 })
+				world.toys[1002].owned = false
+				world:Fire("TOYS_UPDATED", 1002, false)
+				world:Advance(1)
+				list(Selection(world), { 1001 }, "only what can still be selected")
+				MakeMacro(world, 1003, "Mix")
+				world:MouseClick(ButtonFor(world, 1001), "RightButton")
+				world:ChooseMenuEntry("Mix")
+				list(Held(world, "Mix"), { 1001, 1003 }, "the unlearned toy isn't added")
+			end)
+
+			it("the mount ridden isn't marked while selecting, and is again after", function()
+				local world = World({ toys = Toys(), toyList = { PIRATE, "m6", "m3" },
+					mounts = {
+						{ id = 6, name = "Brown Horse", spell = 458, icon = 7006 },
+						{ id = 3, name = "Black Ram", spell = 6777, icon = 7003 },
+					} })
+				world:LoadCollections()
+				world:OpenToyBox()
+				ClickTab(world, 2)
+				local function Button(key)
+					for _, button in ipairs(Shown(world)) do
+						if button.entry == key then return button end
+					end
+				end
+				world:MouseClick(Button("m6"))
+				ok(Button("m6").active:IsShown(), "riding the Horse")
+				Check(world)
+				ok(not Button("m6").active:IsShown(), "not marked while selecting")
+				world.mounts[3].active, world.mounts[6].active = true, false
+				world:Fire("COMPANION_UPDATE", "MOUNT")
+				ok(not Button("m3").active:IsShown(), "nor the next mount ridden")
+				world.mouse.LeftButton = true
+				world.mounts[3].active, world.mounts[6].active = false, true
+				world:Fire("COMPANION_UPDATE", "MOUNT")
+				world.mouse.LeftButton = nil
+				ok(not Button("m6").active:IsShown(), "nor with the mouse button held")
+				world:Advance(1)
+				ok(not Button("m6").active:IsShown())
+				Check(world)
+				ok(Button("m6").active:IsShown(), "marked again")
+				list(world:TakeErrors(), {})
+			end)
+		end)
+
 	end)
 
 	-- Journeys 4, 15 and the Portal journey with spells and items: the grid lists the spells the
@@ -5268,6 +5782,29 @@ describe("journeys", function()
 			list({ ns.SetEntry(fav, PIRATE, true) }, { nil, "Favorite Mounts holds only the mounts you star in the Mount Journal." })
 			list({ ns.SetEntry(ns.GetMacro("FVPT"), RAM, true) }, { nil, "Favorite Pets holds only the pets you star in the Pet Journal." })
 			eq(#world.macros, 0, "no macro made")
+		end)
+
+		it("19. Starring several at once for Favorite Mounts is all or nothing: a refusal leaves every star as it was", function()
+			local mounts = {
+				{ id = 3, name = "Black Ram", spell = 6777, icon = 7003, favorite = true },
+				{ id = 6, name = "Brown Horse", spell = 458, icon = 7006 },
+				{ id = 15, name = "Kodo", spell = 18990, icon = 7015, shown = false, favorite = true }, -- the journal's filters hide it
+			}
+			local world = PetWorld({ mounts = mounts })
+			local ns = world.ns
+			local fav = ns.GetMacro("FVMT")
+			local hidden = "The Mount Journal's filters hide that mount, so Clicky can't change its star."
+			list({ ns.SetEntry(fav, { RAM, KODO }, false) }, { nil, hidden }, "the Kodo can't be unstarred")
+			eq(world.mounts[3].favorite, true, "the Ram, listed first, is still starred")
+			list({ ns.SetEntry(fav, { HORSE, KODO }, true) }, { true }, "starring the starred Kodo changes nothing")
+			eq(world.mounts[6].favorite, true, "the Horse is starred")
+			list({ ns.SetEntry(fav, { HORSE, RAM, HORSE }, false) }, { true }, "a repeat is one change")
+			eq(world.mounts[6].favorite, false)
+			eq(world.mounts[3].favorite, false)
+			list({ ns.SetEntry(fav, { HORSE, PIRATE }, true) },
+				{ nil, "Favorite Mounts holds only the mounts you star in the Mount Journal." }, "a toy is the wrong kind")
+			eq(world.mounts[6].favorite, false, "the Horse, listed first, isn't starred")
+			list(world:TakeErrors(), {})
 		end)
 
 		it("2. a click summons a mount that can be used here, by its spell; none usable says so", function()

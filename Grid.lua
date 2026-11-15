@@ -4,8 +4,13 @@
 -- the spells the character knows, and the items carried or worn. A tab for each, with its count,
 -- shows that section. A toy, mount or pet still in its gift wrap says NEW, and a click opens it
 -- instead of using it. A view (ns.RegisterView); its own redraws (search, filters, a tab, scrolling,
--- held-mouse retry, the mount ridden or the pet out changing) skip ns.Changed. In combat the
--- buttons keep their entries until combat ends.
+-- held-mouse retry, the mount ridden or the pet out changing, select mode and what's selected) skip
+-- ns.Changed. In combat the buttons keep their entries until combat ends. Select mode (a Select
+-- Mode checkbox at the left of the Filter row) adds many entries to a macro at once: a click selects
+-- an entry the player owns instead of using it, a right click on a selected one opens the
+-- selection's menu (ns.OpenSelectionMenu) and on another its own menu. Select mode ends when the
+-- checkbox is unchecked, the tab changes, the grid hides or combat starts; the selection keeps only
+-- what the tab shown lists and the player owns, so a search or filter drops the rest.
 --   ns.GridSections(filters, text)   the sections listed, in order: { name ("toys", "mounts", "pets",
 --                                    "spells" or "items"), keys }; filters is section name -> its
 --                                    filters (GridFilters.lua), its defaults for one not given; for
@@ -18,7 +23,8 @@
 --   ns.GetGridPlace()                the tab shown (a section's name), the top row in view and the
 --                                    number of rows; nothing before the grid is made; for tests
 --   ns.GetGridState()                for /clicky debug: whether the grid is made, the tab shown,
---                                    where it is scrolled to, its search and the shown tab's filters
+--                                    where it is scrolled to, its search, the shown tab's filters
+--                                    and, in select mode, how many are selected
 
 local _, ns = ...
 
@@ -76,6 +82,9 @@ local rows = {} -- GridRows' rows, as of the last refresh
 local first = 1 -- the row at the top of the view
 local maxFirst = 1 -- the highest row the view can start at
 local listed = { 0, 0, 0, 0, 0 } -- how many of each section the last refresh listed, in SECTIONS' order
+local selecting = false -- select mode: a click selects an entry instead of using it
+local selected = {} -- key -> true for the entries selected on the tab shown, only while selecting
+local listedKeys = {} -- the shown tab's keys, as of the last refresh
 local inMacro = {} -- key -> true for the entries in a Clicky macro, as of the last refresh
 
 ------------------------------------------------------------------------------------------
@@ -157,11 +166,18 @@ end
 
 -- As on the Toy Box's buttons (Blizzard_ToyBox.xml OnClick, ToySpellButton_OnClick/OnModifiedClick).
 -- "Modified" is shift, ctrl or alt, the keys the secure action reads (SecureTemplates.lua:70-90).
-local function GridClick(key, mouseButton, modified, chatLink)
+-- In select mode a plain left click selects, a gift-wrapped entry too, and a right click on a selected
+-- entry opens the selection's menu; on another, its own menu, as outside select mode.
+local function GridClick(key, mouseButton, modified, chatLink, selectMode, isSelected)
 	if modified then
 		return chatLink and "link" or nil
 	elseif mouseButton == "RightButton" then
+		if selectMode and isSelected then
+			return "selectmenu"
+		end
 		return ns.IsEntryOwned(key) and "menu" or nil
+	elseif selectMode then
+		return mouseButton == "LeftButton" and ns.IsEntryOwned(key) and "toggle" or nil
 	elseif mouseButton == "LeftButton" then
 		if ns.IsEntryWrapped(key) then
 			return "unwrap"
@@ -192,9 +208,14 @@ function ns.GetGridState()
 	end
 	local name = ns.GetGridPlace()
 	local shown = filters[name]
-	return ("made, showing %s, top row %d of %d (%s), %ssearch %q%s%s"):format(name, first, #rows, Counts(),
+	local count = 0
+	for _ in pairs(selected) do
+		count = count + 1
+	end
+	return ("made, showing %s, top row %d of %d (%s), %ssearch %q%s%s%s"):format(name, first, #rows, Counts(),
 		shown and (ns.DescribeGridFilters(shown) .. ", ") or "",
-		grid.search:GetText(), InCombatLockdown() and ", in combat: redrawing waits for it to end" or "",
+		grid.search:GetText(), selecting and (", select mode, %d selected"):format(count) or "",
+		InCombatLockdown() and ", in combat: redrawing waits for it to end" or "",
 		retrying and ", redrawing waits for the mouse button" or "")
 end
 
@@ -217,6 +238,23 @@ end
 -- MountJournalDocumentation.lua, and for pets, which Blizzard's documentation doesn't list,
 -- PetJournal_UnwrapPet calls it with no combat check, Blizzard_PetCollection.lua:1443-1455).
 
+-- The glow of a selected entry; the ridden or summoned mark uses the same texture, so it hides while
+-- selecting.
+local function ShowSelected(button)
+	local key = button.entry
+	button.selected:SetShown(selecting and key ~= nil and selected[key] == true)
+	if selecting then
+		button.active:Hide()
+	end
+end
+
+-- Select All when nothing is selected, else Deselect All.
+local function UpdateSelectButtons()
+	grid.selectButton:SetChecked(selecting)
+	grid.selectAllButton:SetShown(selecting)
+	grid.selectAllButton:SetText(next(selected) and "Deselect All" or "Select All")
+end
+
 -- Out of combat only (its callers check).
 local function ShowFrom(from)
 	local view
@@ -228,7 +266,8 @@ local function ShowFrom(from)
 			local button = grid.buttons[shown]
 			button:ClearAllPoints()
 			button:SetPoint("TOPLEFT", grid.board, "TOPLEFT", (column - 1) * COLUMN_STEP, -entry.offset)
-			ns.SetEntryButton(button, key, GridClick(key, "LeftButton") ~= "use")
+			ns.SetEntryButton(button, key, GridClick(key, "LeftButton", false, false, selecting) ~= "use")
+			ShowSelected(button)
 			button.icon:SetAlpha(ns.IsEntryOwned(key) and 1 or 0.5)
 			button.check:SetShown(inMacro[key] == true)
 			button.star:SetShown(ns.IsEntryFavorite(key))
@@ -308,6 +347,22 @@ function Refresh()
 	-- The counts change the labels, so the tabs are fitted after every resize (FitTabs).
 	FitTabs(grid)
 	rows = ns.GridRows(sections[shown], COLUMNS)
+	listedKeys = sections[shown].keys
+	if selecting then
+		-- A search or filter hides entries, and an item used up or a toy unlearned can't be selected: they
+		-- leave the selection, so the selection's menu holds only what the tab lists.
+		local isListed = {}
+		for _, key in ipairs(listedKeys) do
+			isListed[key] = true
+		end
+		for key in pairs(selected) do
+			if not isListed[key] or not ns.IsEntryOwned(key) then
+				selected[key] = nil
+				ns.Trace("[grid] deselected %s: not listed or not owned", key)
+			end
+		end
+		UpdateSelectButtons()
+	end
 	grid.filterButton:SetShown(filters[SECTIONS[shown].name] ~= nil)
 	-- The built-in macros aren't counted: what they hold is what's starred, which has its star.
 	inMacro = {}
@@ -336,11 +391,15 @@ local function ChangedList()
 end
 
 -- A tab: its section, from the top. Not in combat, when nothing moves the grid's buttons (see Buttons).
+local SetSelecting
+
 local function ShowSection(index)
 	if InCombatLockdown() then
 		ns.Trace("[grid] %s tab: not in combat", SECTIONS[index].name)
 		return
 	end
+	-- The selection is the tab's: its keys aren't listed on another.
+	SetSelecting(false)
 	PanelTemplates_SetTab(grid, index)
 	ns.Trace("[grid] showing %s", SECTIONS[index].name)
 	-- At once, not in the redraw, which can wait for a mouse button (Refresh): the filter button is
@@ -387,7 +446,7 @@ ns.RegisterEvent("COMPANION_UPDATE", function(companionType)
 	if InCombatLockdown() or IsMouseButtonDown() then
 		for _, button in ipairs(grid.buttons) do
 			if button:IsShown() and button.entry then
-				button.active:SetShown(ns.IsEntryActive(button.entry))
+				button.active:SetShown(not selecting and ns.IsEntryActive(button.entry))
 			end
 		end
 		if not InCombatLockdown() then
@@ -397,6 +456,66 @@ ns.RegisterEvent("COMPANION_UPDATE", function(companionType)
 	end
 	ShowFrom(first)
 end)
+
+------------------------------------------------------------------------------------------
+-- Select mode.
+
+-- Out of combat the buttons are redrawn at once, hidden or not, so their actions come back (or go):
+-- a grid left without them would have none if next shown in combat, when redraws wait.
+function SetSelecting(on)
+	if selecting == on then
+		return
+	end
+	selecting = on
+	selected = {}
+	ns.Trace("[grid] select mode %s", on and "on" or "off")
+	if grid then
+		UpdateSelectButtons()
+		if not InCombatLockdown() then
+			ShowFrom(first)
+		end
+	end
+end
+
+local function ToggleSelected(button)
+	local key = button.entry
+	selected[key] = not selected[key] or nil
+	ns.Trace("[grid] %s %s", selected[key] and "selected" or "deselected", key)
+	ShowSelected(button)
+	UpdateSelectButtons()
+end
+
+-- Select All adds what the tab shown lists that the player owns; Deselect All clears.
+local function SelectAll()
+	if next(selected) then
+		selected = {}
+		ns.Trace("[grid] deselected all")
+	else
+		local count = 0
+		for _, key in ipairs(listedKeys) do
+			if ns.IsEntryOwned(key) then
+				selected[key] = true
+				count = count + 1
+			end
+		end
+		ns.Trace("[grid] selected all %d listed", count)
+	end
+	for _, button in ipairs(grid.buttons) do
+		ShowSelected(button)
+	end
+	UpdateSelectButtons()
+end
+
+-- The selected keys as an array, in the order the tab lists them.
+local function SelectedKeys()
+	local keys = {}
+	for _, key in ipairs(listedKeys) do
+		if selected[key] then
+			keys[#keys + 1] = key
+		end
+	end
+	return keys
+end
 
 ------------------------------------------------------------------------------------------
 -- The filter menu of the tab shown: the Toy Box's, the Mount Journal's or the Pet Journal's
@@ -451,8 +570,13 @@ local function CreateButton(board)
 	button:SetScript("PostClick", function(self, mouseButton)
 		local key = self.entry
 		local modified = IsShiftKeyDown() or IsControlKeyDown() or IsAltKeyDown()
-		local click = GridClick(key, mouseButton, modified, IsModifiedClick("CHATLINK"))
-		if click == "menu" then
+		local click = GridClick(key, mouseButton, modified, IsModifiedClick("CHATLINK"), selecting,
+			key ~= nil and selected[key] == true)
+		if click == "toggle" then
+			ToggleSelected(self)
+		elseif click == "selectmenu" then
+			ns.OpenSelectionMenu(self, SelectedKeys())
+		elseif click == "menu" then
 			ns.OpenEntryMenu(self, key)
 		elseif click == "link" then
 			local link = ns.EntryLink(key)
@@ -479,6 +603,12 @@ local function CreateButton(board)
 	local marks = CreateFrame("Frame", nil, button)
 	marks:SetAllPoints()
 	marks:SetFrameLevel(button.cooldown:GetFrameLevel() + 1)
+	-- The icon picker's mark on the icon chosen (Blizzard_SelectorUI.xml:16).
+	button.selected = marks:CreateTexture(nil, "OVERLAY")
+	button.selected:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+	button.selected:SetBlendMode("ADD")
+	button.selected:SetAllPoints()
+	button.selected:Hide()
 	button.check = marks:CreateTexture(nil, "OVERLAY")
 	button.check:SetSize(18, 18)
 	button.check:SetPoint("BOTTOMRIGHT", 4, -4)
@@ -593,6 +723,31 @@ local function CreateGrid()
 	frame.panelToggle = ns.CreatePanelToggle(frame)
 	frame.panelToggle:SetPoint("LEFT", frame.filterButton, "RIGHT", 4, 0)
 
+	-- Select mode: on every tab, at the left of the Filter row, centered on it. A labelled minimal
+	-- checkbox as AddonList's "Load out of date AddOns" (Blizzard_AddOnList/AddonList.xml:131-143).
+	frame.selectButton = CreateFrame("CheckButton", "ClickySelect", frame, "MinimalCheckboxTemplate")
+	frame.selectButton:SetPoint("LEFT", frame, "TOPLEFT", VIEW_X, -VIEW_Y / 2)
+	-- The box is disabled in combat, but no Blizzard source shows a disabled button gets no clicks,
+	-- and in combat the grid's buttons can't lose their actions: so a click then doesn't check it.
+	frame.selectButton:SetScript("OnClick", function(self)
+		if InCombatLockdown() then
+			self:SetChecked(false)
+			return
+		end
+		SetSelecting(self:GetChecked())
+	end)
+	local label = frame.selectButton:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	label:SetPoint("LEFT", 36, 0)
+	label:SetText("Select Mode")
+	frame.selectButton.label = label
+	frame.selectAllButton = CreateFrame("Button", "ClickySelectAll", frame, "UIPanelButtonTemplate")
+	frame.selectAllButton:SetSize(100, 20)
+	frame.selectAllButton:SetPoint("LEFT", label, "RIGHT", 8, 0)
+	frame.selectAllButton:SetScript("OnClick", SelectAll)
+	frame.selectAllButton:Hide()
+	frame:HookScript("OnHide", function()
+		SetSelecting(false)
+	end)
 	frame:SetScript("OnShow", Refresh)
 	grid = frame
 	-- Drawn now, not only when shown: the Toy Box tab can first be shown in combat, when a redraw waits.
@@ -637,6 +792,8 @@ end
 -- The last moment to stop a thumb drag, an OnUpdate (ScrollBar.lua:296-299).
 ns.RegisterEvent("PLAYER_REGEN_DISABLED", function()
 	if grid then
+		grid.selectButton:Disable()
+		SetSelecting(false)
 		grid.scrollBar:SetScrollAllowed(false)
 		grid.scrollBar:UnregisterUpdate()
 		ns.Trace("[grid] scrolling off for combat")
@@ -647,6 +804,7 @@ ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
 	if waiting then
 		CreateGridWhenAllowed()
 	elseif grid then
+		grid.selectButton:Enable()
 		grid.scrollBar:SetScrollAllowed(true)
 		ns.Trace("[grid] scrolling on")
 		-- What combat held back (a hidden grid redraws on OnShow).

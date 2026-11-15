@@ -259,10 +259,17 @@ local function Run(seed, steps)
 	end
 	local TABS = { toys = 1, mounts = 2, pets = 3, spells = 4, items = 5 }
 	local function GridChecks(where)
+		local selecting = grid.selectButton:GetChecked()
+		assert(selecting == grid.selectAllButton:IsShown(), where .. ": Select All shows only in select mode")
 		for i, b in ipairs(grid.buttons) do
 			if b:IsShown() then
 				assert(b.entry, where .. ": shown button without an entry")
 				local t1 = b:GetAttribute("type1")
+				-- A glow shows only in select mode.
+				if not world.combat and not next(world.mouse) then
+					assert(not b.selected:IsShown() or selecting, where .. ": " .. tostring(b.entry) .. " glows")
+					assert(not (selecting and b.active:IsShown()), where .. ": a mark while selecting")
+				end
 				if t1 then
 					local action, attribute, value = ActionOf(b.entry)
 					-- In combat or with a mouse button held the grid keeps each button's action (Grid.lua,
@@ -319,7 +326,7 @@ local function Run(seed, steps)
 				if b:IsShown() then
 					local owned = Has(b.entry)
 					local wrapped = Wrapped(b.entry)
-					local expectType = owned and not wrapped and ActionOf(b.entry) or nil
+					local expectType = owned and not wrapped and not selecting and ActionOf(b.entry) or nil
 					assert(b:GetAttribute("type1") == expectType, where .. ": button " .. tostring(b.entry) .. " type1 " .. tostring(b:GetAttribute("type1")) .. " owned " .. tostring(owned) .. " wrapped " .. tostring(wrapped))
 				end
 			end
@@ -433,7 +440,8 @@ local function Run(seed, steps)
 			-- with none in view, something owned arrives wrapped (out of combat and with no mouse button
 			-- held, so the grid redraws at once).
 			local wrapped = {}
-			if grid:IsVisible() then
+			-- (In select mode a click selects a wrapped entry instead of opening it.)
+			if grid:IsVisible() and not grid.selectButton:GetChecked() then
 				for _, b in ipairs(grid.buttons) do
 					if b:IsShown() and Wrapped(b.entry) then wrapped[#wrapped + 1] = b end
 				end
@@ -741,7 +749,91 @@ local function Run(seed, steps)
 				end
 			end
 		end,
+		function()
+			-- Select mode: ticked and unticked, entries clicked, all selected, the selection put in a
+			-- macro (the menu's checkbox for it: adds what's missing, or takes them all out) or in a
+			-- new one.
+			if world.combat or not grid:IsVisible() then return end
+			local selectBox, k = world.env.ClickySelect, math.random(8)
+			local function Shown()
+				local shown = {}
+				for _, b in ipairs(grid.buttons) do if b:IsShown() then shown[#shown + 1] = b end end
+				return shown
+			end
+			if k == 1 or not selectBox:GetChecked() then
+				L("select mode " .. (selectBox:GetChecked() and "off" or "on"))
+				world:MouseClick(selectBox)
+			elseif k == 2 then
+				local shown = Shown()
+				if #shown == 0 then return end
+				local b = Pick(shown)
+				L("select click " .. tostring(b.entry))
+				world:MouseClick(b)
+			elseif k == 3 then
+				L("select all")
+				world:MouseClick(world.env.ClickySelectAll)
+			else
+				-- The keys the selection's menu is about, and the menu.
+				local glowing
+				for _, b in ipairs(Shown()) do if b.selected:IsShown() then glowing = b end end
+				if not glowing then
+					-- Something to act on: the shown entries, and from them the owned ones.
+					L("select all, to act on")
+					world:MouseClick(world.env.ClickySelectAll)
+					for _, b in ipairs(Shown()) do if b.selected:IsShown() then glowing = b end end
+					if not glowing then return end
+				end
+				local keys
+				local openMenu = ns.OpenSelectionMenu
+				ns.OpenSelectionMenu = function(owner, selection)
+					keys = selection
+					openMenu(owner, selection)
+				end
+				world:MouseClick(glowing, "RightButton")
+				ns.OpenSelectionMenu = openMenu
+				local sections = ns.GridSections(ns.GetGridFilters(), grid.search:GetText())
+				local listed = {}
+				for _, key in ipairs(sections[TABS[(ns.GetGridPlace())]].keys) do listed[key] = true end
+				-- (While a mouse button is held the grid redraws only when it's released, and a redraw
+				-- retrying for it hasn't run yet.)
+				local waiting = next(world.mouse) or ns.GetGridState():find("redrawing waits", 1, true)
+				for _, key in ipairs(keys) do
+					assert((listed[key] and ns.IsEntryOwned(key)) or waiting,
+						"selected " .. tostring(key) .. ", not listed or not owned\n" .. table.concat(log, "\n"))
+				end
+				if k <= 6 then
+					local c = Clicky()
+					if #c == 0 then return end
+					local m = Pick(c)
+					local named = 0
+					for _, other in ipairs(c) do if other.name == m.name then named = named + 1 end end
+					local box
+					for _, entry in ipairs(world.menu.entries) do
+						if entry.kind == "CreateCheckbox" and entry.text == m.name then box = entry end
+					end
+					-- An unreadable macro has no box; two macros of a name can't be told apart.
+					if not box or named > 1 then return end
+					local all = true
+					for _, key in ipairs(keys) do all = all and ns.HasEntry(m, key) end
+					L("selection of " .. #keys .. " " .. (all and "out of " or "into ") .. m.name)
+					world:ChooseMenuEntry(m.name)
+					if model[m.id] then
+						for _, key in ipairs(keys) do model[m.id][key] = not all or nil end
+					end
+				else
+					local name = Pick(names) .. "s" .. math.random(3)
+					L("selection of " .. #keys .. " into new " .. name)
+					local m = ns.MakeMacro(name, keys)
+					if m then
+						model[m.id] = {}
+						for _, key in ipairs(keys) do model[m.id][key] = true end
+					end
+				end
+			end
+		end,
 	}
+	-- Twice as likely as the others: it takes a few steps to get anything selected.
+	ops[#ops + 1] = ops[#ops]
 	for step = 1, steps do
 		local op = Pick(ops)
 		op()

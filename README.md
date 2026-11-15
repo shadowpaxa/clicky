@@ -64,6 +64,8 @@ drawer instead.
 - The search matches names, sources, expansions, mount types, pet families and words in the
   tooltip.
 - A check mark in the grid means it's already in one of your macros.
+- To add many at once, check **Select Mode** above the grid, click the ones you want (or **Select
+  All**), then right-click one of them and tick your macro.
 - Right-click a macro in the panel to rename it, delete it, or open it in `/macro` to edit it.
 - To change a macro's icon, click the macro in the panel to show its items, right-click the one
   whose icon you want and choose **Use as icon for Illusion** (with your macro's name).

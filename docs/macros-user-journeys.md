@@ -75,6 +75,9 @@ Product decisions, so a change doesn't quietly undo one. Reviews check the code 
   built-in macros of the Toy Box's, the Mount Journal's and the Pet Journal's stars. This reverses
   2026-10-29, when Favorites stayed toys only. A built-in macro's macro made earlier keeps its
   name.
+- 2026-11-14: Adding many at once is a Select Mode checkbox in the grid: a mode the player can see,
+  not a menu entry or a modifier key. A right-click on a selected one acts on all of them; on any
+  other, on it alone. Select Mode belongs to its tab: another tab ends it.
 
 A Clicky macro is an ordinary general macro (in /macro) whose items are written into it, so it
 follows the player to any computer they play on, like the rest of their macros. Every macro follows
@@ -395,6 +398,40 @@ the game says can't be used there is skipped, and with none usable the player se
 in Ride." The drawer shows them all to choose from. For every starred mount instead, drag
 Favorite Mounts to a bar: it holds the mounts starred in the Mount Journal or the grid.
 
+## 19. Add many at once
+*Goal: put every hearthstone toy but one in a Hearthstone macro.*
+1. Search "hearthstone" in Clicky's grid and check **Select Mode**, above the grid's top left.
+   **Select All** appears beside it.
+2. Click **Select All**: every one the tab lists that the player owns glows, scrolled out of view
+   or not, and the button says **Deselect All**.
+3. Click the one that isn't a hearthstone (a toy for the card game): its glow goes.
+4. Right-click a glowing one. The menu says how many are selected ("12 selected") and has a
+   checkbox per macro and **Add to new macro...**, as in journey 4. Tick **Hearthstone**, or choose
+   **Add to new macro...** and type "Hearthstone".
+
+*Result:* the macro holds every one selected.
+
+While Select Mode is checked, a click selects or deselects instead of using. What the player
+doesn't own can't be selected, a gift-wrapped one is selected without opening it, and shift-click
+still links. The selection glows with the light that marks the mount ridden and the pet out, so
+that mark is hidden meanwhile. **Deselect All** clears the selection and stays in Select Mode.
+Whatever the tab stops listing (after a search, a filter, an item used up) or the player no longer
+has leaves the selection.
+
+A macro's checkbox is ticked when it holds every one selected. Unticking it takes them all out of
+it, and ticking it again puts them back. Right-clicking one that isn't selected opens its own menu,
+about it alone. A change that would take a macro past 100 items is refused whole: "Hearthstone has
+room for 10 more: a macro holds up to 100 items.", or "Hearthstone is full: a macro holds up to 100
+items." when it has no room left. A new macro of more than 100 is refused with "A macro holds up to
+100 items." and isn't made.
+
+Unchecking Select Mode, switching to another tab, leaving the Toy Box or a fight starting ends it
+and clears the selection. Select Mode can't be checked in a fight.
+
 ## Later
-- Adding many toys at once.
 - An icon that shows the next toy.
+- Searchable metadata: facts from the game's data that names and tooltips don't say (an instant
+  cast, a transform) as words the search finds, and a search that matches each word on its own
+  ("instant transform").
+- A text-mode toggle: the grid as a list of names instead of icons, as the Appearances tab lists
+  its sets.

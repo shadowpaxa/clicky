@@ -32,12 +32,12 @@ fails on any such call.
   through `ns.Sync` (Macros.lua); every macro read or write through MacroStore.lua; every UI refresh
   through `ns.Changed()` (a view registers its refresh with `ns.RegisterView`, Core.lua), except the
   grid's own redraws (Grid.lua's header lists them), which redraw only the grid. An entry's menu is
-  `ns.OpenEntryMenu` in the grid and `ns.OpenMacroEntryMenu` for an item under a macro in the panel
-  (Menu.lua). An entry's (a toy's, mount's, pet's, spell's or item's) name, sort order, icon,
-  tooltip, cooldown, count, owned and usable test, star and secure action are its kind's owner
-  file's (Toys.lua, Mounts.lua, Pets.lua, Spells.lua, Items.lua), reached through Entries.lua, for
-  the panel, the drawers, the macro buttons and the grid alike; which entries a macro holds is
-  `ns.MacroEntries` (Macros.lua).
+  `ns.OpenEntryMenu` in the grid, `ns.OpenSelectionMenu` for the grid's selection in Select Mode,
+  and `ns.OpenMacroEntryMenu` for an item under a macro in the panel (Menu.lua). An entry's (a
+  toy's, mount's, pet's, spell's or item's) name, sort order, icon, tooltip, cooldown, count, owned
+  and usable test, star and secure action are its kind's owner file's (Toys.lua, Mounts.lua,
+  Pets.lua, Spells.lua, Items.lua), reached through Entries.lua, for the panel, the drawers, the
+  macro buttons and the grid alike; which entries a macro holds is `ns.MacroEntries` (Macros.lua).
 - Refusals return `nil, reason`; the caller shows the reason.
 - Extend the owning file's `ns` API rather than reaching into another file's locals. A new
   concern gets a new file, added to the `.toc`.
@@ -94,13 +94,14 @@ windows (Blizzard_ToyBox.lua, Blizzard_PetCollection.lua, Blizzard_MacroUI) were
 tags).
 
 - Tests are named after the journeys and call what the UI is built on: the Macros API,
-  `ns.PanelRows`, `ns.OpenEntryMenu`, `ns.OpenMacroEntryMenu`, `ns.GridSections`, `ns.GridRows`,
-  `ns.GridView`, the grid's buttons (`world.env.ClickyGrid.buttons`), the panel's rows
-  (`world.scrollList.rows`) and the drawers' buttons, clicked through `World:MouseClick` or by
-  calling their scripts. `tests/wow.lua` stubs only the game state and the Blizzard frames and
-  widgets Clicky relies on, citing Blizzard's documentation or source; keep it one file. Its
-  header says how a test builds a world (a second computer, Clicky's toy list as an older or newer
-  Clicky has it), changes the game and answers menus and dialogs.
+  `ns.PanelRows`, `ns.OpenEntryMenu`, `ns.OpenSelectionMenu`, `ns.OpenMacroEntryMenu`,
+  `ns.GridSections`, `ns.GridRows`, `ns.GridView`, the grid's buttons
+  (`world.env.ClickyGrid.buttons`), the panel's rows (`world.scrollList.rows`) and the drawers'
+  buttons, clicked through `World:MouseClick` or by calling their scripts. `tests/wow.lua` stubs
+  only the game state and the Blizzard frames and widgets Clicky relies on, citing Blizzard's
+  documentation or source; keep it one file. Its header says how a test builds a world (a second
+  computer, Clicky's toy list as an older or newer Clicky has it), changes the game and answers
+  menus and dialogs.
 - UI behavior is shown by tests or relies only on behavior Blizzard's source shows. A widget method
   no stub defines is missing, so calling one is an error, as in the game; one Clicky calls only for
   looks goes in `LOOKS`.
@@ -189,6 +190,10 @@ start again from step 1. Done means one full pass with no findings.
      broken the way changes here go wrong: a macro losing, gaining or swapping an item, the
      255-character limit off by one, another computer or a copy reading it differently, combat, a
      refusal.
+   - Each `ns` function whose inputs or contract changed is read for the inputs no caller sends
+     yet: empty, repeated, of mixed kinds, a built-in macro, a refusal halfway through. It refuses
+     them or handles them, with a test, and never half-applies a change. "Nothing calls it that
+     way" is a finding, not a reason to skip it.
    - Tests read state through Clicky's `ns` API, not `/clicky debug` or trace text, unless that
      text is what's tested.
    - Each stub behavior a test relies on cites Blizzard's source, and a stub added or changed does
