@@ -31,8 +31,10 @@ display ID of its CreatureID: its row in the Creature table (DisplayID_0 to Disp
 and its rows in the CreatureXDisplayInfo table (CreatureDisplayInfoID), which has looks past those
 four, and the BattlePetDisplayOverride table's CreatureDisplayInfoID for its BattlePetSpeciesID (a
 look a player condition gives, as Uuna's questline does); and 0 for each species, which is the only
-look of a species whose Flags have RandomDisplay (0x800): its pets change look each summon. Python
-standard library only. Running it again for the same build changes nothing.
+look of a species whose Flags have RandomDisplay (0x800): its pets change look each summon.
+At the end it runs write_entry_flags.py for the same build, so EntryFlags.lua (the facts the grid's
+filters read about each entry) is always from the build the list names. Python standard library
+only. Running it again for the same build changes nothing.
 """
 
 import csv
@@ -328,6 +330,10 @@ def main():
     print("listed but not in this build, kept: %d toys, %d spells, %d items, %d mounts, %d pet looks%s" % (
         count(missing, ""), count(missing, "s"), count(missing, "i"), count(missing, "m"), count(missing, "p"),
         shown(missing)))
+    # Imported here: tests copy this file alone into a throwaway repository.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import write_entry_flags
+    write_entry_flags.main(build)
 
 
 if __name__ == "__main__":

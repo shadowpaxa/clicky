@@ -77,21 +77,24 @@ constraints and non-obvious reasons, not what the code does.
 before each release and weekly, so a patch is checked without a push (`.github/workflows/ci.yml`).
 It runs luacheck (`.luacheckrc`: a WoW global Clicky starts using goes in its `read_globals`),
 `tests/test_journeys.lua` (busted under LuaJIT, which is Lua 5.1 like WoW), `tests/test_docs.lua`
-(README.md's limits, commands, messages and labels against the code), `tests/test_toylist.lua`
-(the list's append-only check and the update script), `tests/test_random_play.lua` and
-`tests/test_random_play_accounts.lua` (fixed-seed random sequences of what a player does, on one
-computer and on two, checking after every step that macros, buttons, drawers and the grid agree,
-and that each macro made through Clicky holds what the player put in it, from macros of a few
-items to dozens), `tests/check_api.py` (lua-language-server with Ketho's annotations, plus every
-Blizzard name Clicky uses checked against Blizzard's live UI source, and every `C_` or global
-function Clicky calls whose returns Blizzard marks secret against the list of those Clicky
-handles, and every event of a system Clicky calls into that it doesn't register against the list
-of those reviewed. The secret and event checks cover only what Blizzard's generated API docs
-list: not C_ToyBox, most C_PetJournal functions Clicky calls or the macro API, whose Blizzard
-windows (Blizzard_ToyBox.lua, Blizzard_PetCollection.lua, Blizzard_MacroUI) were compared by hand.
-`tests/fetch.sh` refreshes the UI source and the annotations) and `tests/check_toylist.py`
-(ToyList.lua against every release tag from v1.0.0 on that the commit contains, so CI fetches
-tags).
+(README.md's limits, commands, messages and labels against the code), `tests/test_toylist.lua` (the
+list's append-only check and the update script), `tests/test_entry_flags.lua` (the script that
+writes EntryFlags.lua, on small fixtures of the game's tables, and that its file names ToyList.lua's
+build), `tests/test_random_play.lua` and `tests/test_random_play_accounts.lua` (fixed-seed random
+sequences of what a player does, on one computer and on two, checking after every step that macros,
+buttons, drawers and the grid agree, and that each macro made through Clicky holds what the player
+put in it, from macros of a few items to dozens), `tests/check_api.py` (lua-language-server with
+Ketho's annotations, plus every Blizzard name Clicky uses checked against Blizzard's live UI source,
+and every `C_` or global function Clicky calls whose returns Blizzard marks secret against the list
+of those Clicky handles, and every event of a system Clicky calls into that it doesn't register
+against the list of those reviewed. The secret and event checks cover only what Blizzard's generated
+API docs list: not C_ToyBox, most C_PetJournal functions Clicky calls or the macro API, whose
+Blizzard windows (Blizzard_ToyBox.lua, Blizzard_PetCollection.lua, Blizzard_MacroUI) were compared
+by hand. `tests/fetch.sh` refreshes the UI source and the annotations), `tests/check_flags.py`
+(every TrinityCore name in the rules table of tools/write_entry_flags.py has its number in
+TrinityCore's current source; `tests/fetch.sh` caches the two headers) and
+`tests/check_toylist.py` (ToyList.lua against every release tag from v1.0.0 on that the commit
+contains, so CI fetches tags).
 
 - Tests are named after the journeys and call what the UI is built on: the Macros API,
   `ns.PanelRows`, `ns.OpenEntryMenu`, `ns.OpenSelectionMenu`, `ns.OpenMacroEntryMenu`,
@@ -268,3 +271,12 @@ Each file's comments explain the constraints only it meets; these are met across
 - The Toy Box's filters are the player's saved settings (see the first rule), so Clicky's grid
   (Grid.lua) has its own search and filters and only hides the Toy Box's grid, paging, search box,
   filter button and progress bar. Macros are listed in Clicky's own panel.
+- The grid's own filters (Effects, Instant Only, Usable in Instances...) read letters per entry in
+  EntryFlags.lua, which tools/write_entry_flags.py writes from the game's database tables. Blizzard
+  doesn't document those tables' numbers, so the script's `RULES` table gives each number
+  TrinityCore's name (TrinityCore is an open-source WoW server), and `tests/check_flags.py` checks
+  every name against TrinityCore's current source. `tools/update_toys.py` runs the script after
+  writing ToyList.lua, so EntryFlags.lua is always from ToyList.lua's build. To add a filter: add
+  its numbers to `RULES` and a letter to `LETTERS`, its condition in the script's `main()`, an
+  entry in GridFilters.lua's `FLAG_FILTERS` (and `TAB_FLAGS` for the tabs that have it), and a test
+  for the letter in tests/test_entry_flags.lua and one for the box in tests/test_journeys.lua.

@@ -7,6 +7,10 @@
 - **Add many items to a macro at once.** Check **Select Mode** above the grid, click the ones you
   want (or **Select All**), then right-click one of them and tick your macro, or choose **Add to
   new macro...**.
+- **New filters only Clicky has.** On Toys, show only what's instant, or hide what can't be used
+  in instances, indoors or in every zone, and under **Effects** list toys by what they do, like
+  **Hearthstones**, **Transformations** or **Placeables**. On every tab, **In a Macro** lists what's in
+  one of your macros, and Spells can show only what's instant.
 
 ## 1.2.0
 

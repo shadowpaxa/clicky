@@ -72,6 +72,13 @@ local function Run(seed, steps)
 	local world = wow.New({ toys = Toys(), spells = Spells(), items = Items(), mounts = Mounts(), pets = Pets(),
 		toyList = list })
 	local ns = world.ns
+	-- The spells' flags: the odd ids are instant, the rest nothing; the shipped
+	-- file's entries for these made-up ids don't matter. Instant Only keeps the instant ones.
+	ns.ENTRY_FLAGS = {}
+	local function Instant(key) return tonumber(key:sub(2)) % 2 == 1 end
+	for _, key in ipairs(list) do
+		if type(key) == "string" and key:match("^s") and Instant(key) then ns.ENTRY_FLAGS[key] = "I" end
+	end
 	-- The pets of a look ("species:display"), in the order the player got them.
 	local function PetsOf(look)
 		local out = {}
@@ -216,16 +223,22 @@ local function Run(seed, steps)
 		return "item", "item", "item:" .. id
 	end
 	-- The mounts, pets, spells and items the grid should list, from the game's state: the spells in the
-	-- spellbook (not passive, known), the items in the bags or worn, as the search allows; spells and
-	-- items have no filters.
+	-- spellbook (not passive, known), the items in the bags or worn, as the search allows, and on
+	-- Spells with Instant Only (the only one of Clicky's boxes the random steps reach) the instant ones.
 	local function Expected(text)
 		local want = { spells = {}, items = {}, mounts = {}, pets = {} }
 		text = world.env.strtrim(text):lower()
 		local function Add(set, key, name)
 			if text == "" or name:lower():find(text, 1, true) then set[key] = true end
 		end
+		local filters = ns.GetGridFilters()
+		local function Passes(tab, key)
+			return not filters[tab].instantOnly or Instant(key)
+		end
 		for id, spell in pairs(world.spells) do
-			if spell.known and not spell.passive then Add(want.spells, "s" .. id, spell.name) end
+			if spell.known and not spell.passive and Passes("spells", "s" .. id) then
+				Add(want.spells, "s" .. id, spell.name)
+			end
 		end
 		for id, item in pairs(world.items) do
 			if item.count > 0 or item.worn then Add(want.items, "i" .. id, item.name) end
@@ -234,7 +247,6 @@ local function Run(seed, steps)
 		-- Only, a collected one that can't be used now isn't listed.
 		-- The mounts here are all ground mounts (no mount type flags), the pets' species all battle pets
 		-- of family 1, none with a source.
-		local filters = ns.GetGridFilters()
 		local function Collected(f, owned)
 			return owned and f.collected or not owned and f.uncollected
 		end
@@ -312,7 +324,7 @@ local function Run(seed, steps)
 				assert(grid.Tabs[i].text == ("%s (%d)"):format(title, #section.keys),
 					where .. ": tab " .. tostring(grid.Tabs[i].text) .. " for " .. #section.keys .. " " .. section.name)
 			end
-			assert(grid.filterButton:IsShown() == (shownTab <= 3), where .. ": the filter button is on the Toys, Mounts and Pets tabs")
+			assert(grid.filterButton:IsShown(), where .. ": the filter button is on every tab")
 			-- List view is two columns 291 apart, icon view twelve 48 apart.
 			local inList = ns.GetGridState():find("made, list view", 1, true) ~= nil
 			local columns = inList and 2 or 12
@@ -396,9 +408,9 @@ local function Run(seed, steps)
 			world:TakeErrors()
 		end,
 		function()
-			-- The Filter button shows on the Toys, Mounts and Pets tabs only.
-			if not grid.filterButton:IsShown() then return end
 			local ents = world:GridFilterMenu()
+			-- Items' top level has only the In a Macro submenu, no checkbox.
+			if #ents == 0 then return end
 			local e = Pick(ents)
 			L("filter " .. e.text)
 			e.toggle()

@@ -1,7 +1,7 @@
 -- Clicky's grid in place of the Toy Box's (journey 15), with
 -- its own search and filters: the Toy Box's are the player's settings and are only hidden. It lists
--- entries (Entries.lua) in sections: toys, mounts and pets as each tab's filters let them through,
--- the spells the character knows, and the items carried or worn. A tab for each, with its count,
+-- entries (Entries.lua) in sections, each as its tab's filters let it through: toys, mounts and
+-- pets, the spells the character knows, and the items carried or worn. A tab for each, with its count,
 -- shows that section. A toy, mount or pet still in its gift wrap says NEW, and a click opens it
 -- instead of using it. A view (ns.RegisterView); its own redraws (search, filters, a tab, scrolling,
 -- held-mouse retry, the mount ridden or the pet out changing, select mode and what's selected, list
@@ -91,9 +91,10 @@ local REFRESH_DELAY = 0.2
 -- The filters each session starts with: Clicky has no saved settings.
 
 -- Toys, Mounts and Pets each have their own filters, as the Toy Box, the Mount Journal and the Pet
--- Journal each keep their own; Spells and Items have none.
+-- Journal each keep their own; Clicky's own are in GridFilters.lua.
 local filters = { toys = ns.DefaultGridFilters("toys"), mounts = ns.DefaultGridFilters("mounts"),
-	pets = ns.DefaultGridFilters("pets") }
+	pets = ns.DefaultGridFilters("pets"), spells = ns.DefaultGridFilters("spells"),
+	items = ns.DefaultGridFilters("items") }
 local grid -- with fields board (its buttons), buttons, scrollBar, search, filterButton, Tabs (in
 -- SECTIONS' order)
 local waiting = false -- the Collections window loaded in combat: the grid is made when it ends
@@ -117,25 +118,20 @@ local function Matches(names, key, name, text)
 end
 
 -- Starred, then the rest the player has, then the rest, each by name (or as Pets' Sort by says), one
--- after the other as in the Toy Box, as the tab's filters let them through (GridFilters.lua); Spells
--- and Items (no tab filters) list what the player has. Only entries the filters let through are
--- named: an uncached name is loaded from the server.
+-- after the other as in the Toy Box, as the tab's filters let them through (GridFilters.lua); Spells'
+-- and Items' candidates are what the player has, and their filters start by keeping what's owned.
+-- Only entries the filters let through are named: an uncached name is loaded from the server.
 local function ListedKeys(candidates, tab, gridFilters, text)
 	local groups, names = { {}, {}, {} }, {}
 	for _, key in ipairs(candidates) do
 		local owned = ns.IsEntryOwned(key)
-		if (gridFilters and ns.PassesGridFilters(tab, gridFilters, key, owned) or not gridFilters and owned)
-			and Matches(names, key, ns.EntryName(key), text) then
+		if ns.PassesGridFilters(tab, gridFilters, key, owned) and Matches(names, key, ns.EntryName(key), text) then
 			table.insert(groups[ns.IsEntryFavorite(key) and 1 or owned and 2 or 3], key)
 		end
 	end
 	local keys = {}
 	for _, group in ipairs(groups) do
-		if gridFilters then
-			ns.SortGridGroup(tab, gridFilters, group, names)
-		else
-			ns.SortEntries(group, names)
-		end
+		ns.SortGridGroup(tab, gridFilters, group, names)
 		for _, key in ipairs(group) do
 			keys[#keys + 1] = key
 		end
@@ -156,8 +152,8 @@ function ns.GridSections(gridFilters, text)
 		Section("toys", ListedKeys(ns.ListedToyEntries(Filters("toys").uncollected), "toys", Filters("toys"), text)),
 		Section("mounts", ListedKeys(ns.ListedMountEntries(Filters("mounts").uncollected), "mounts", Filters("mounts"), text)),
 		Section("pets", ListedKeys(ns.ListedPetEntries(Filters("pets").uncollected), "pets", Filters("pets"), text)),
-		Section("spells", ListedKeys(ns.KnownSpellEntries(), "spells", nil, text)),
-		Section("items", ListedKeys(ns.CarriedItemEntries(), "items", nil, text)),
+		Section("spells", ListedKeys(ns.KnownSpellEntries(), "spells", Filters("spells"), text)),
+		Section("items", ListedKeys(ns.CarriedItemEntries(), "items", Filters("items"), text)),
 	}
 end
 
@@ -431,6 +427,15 @@ function Refresh()
 	-- A name still loading sorts first, and its entry moves when it arrives (each arrival refreshes
 	-- the grid: Toys.lua, Spells.lua, Items.lua). Timed when tracing: a search can read thousands of
 	-- tooltips (Search.lua).
+	-- A macro deleted or emptied while ticked under In a Macro is unticked first, and the reset button
+	-- then shows whether that left a tab's filters as they start.
+	local dropped = false
+	for name, f in pairs(filters) do
+		dropped = ns.DropUnlistedMacros(name, f) or dropped
+	end
+	if dropped then
+		grid.filterButton:ValidateResetState()
+	end
 	local started = ns.IsTracing() and debugprofilestop()
 	local sections = ns.GridSections(filters, grid.search:GetText())
 	local took = started and debugprofilestop() - started
@@ -459,7 +464,6 @@ function Refresh()
 		end
 		UpdateSelectButtons()
 	end
-	grid.filterButton:SetShown(filters[SECTIONS[shown].name] ~= nil)
 	-- The built-in macros aren't counted: what they hold is what's starred, which has its star.
 	inMacro = {}
 	for _, m in ipairs(ns.GetMacros()) do
@@ -498,10 +502,9 @@ local function ShowSection(index)
 	SetSelecting(false)
 	PanelTemplates_SetTab(grid, index)
 	ns.Trace("[grid] showing %s", SECTIONS[index].name)
-	-- At once, not in the redraw, which can wait for a mouse button (Refresh): the filter button is
-	-- this tab's, and its reset button shows whether this tab's filters are the defaults, checked again
-	-- as filters changed outside the menu are (Blizzard_Menu/11_0_0_MenuImplementationGuide.lua:230).
-	grid.filterButton:SetShown(filters[SECTIONS[index].name] ~= nil)
+	-- At once, not in the redraw, which can wait for a mouse button (Refresh): the filter button's
+	-- reset button shows whether this tab's filters are the defaults, checked again as filters
+	-- changed outside the menu are (Blizzard_Menu/11_0_0_MenuImplementationGuide.lua:230).
 	grid.filterButton:ValidateResetState()
 	ChangedList()
 end
@@ -709,8 +712,7 @@ local function SetUpFilters(filterButton)
 	filterButton.resizeToText = false
 	filterButton:SetWidth(90)
 	filterButton:SetIsDefaultCallback(function()
-		local shown = ShownFilters()
-		return shown == nil or ns.GridFiltersAreDefault(ShownName(frame), shown) -- Spells and Items have none
+		return ns.GridFiltersAreDefault(ShownName(frame), ShownFilters())
 	end)
 	filterButton:SetDefaultCallback(function()
 		local name = ShownName(frame)
@@ -718,12 +720,8 @@ local function SetUpFilters(filterButton)
 		ns.Trace("[grid] %s filters reset", name)
 		ChangedList()
 	end)
-	-- Spells and Items have no filters, and their tabs hide the button.
 	filterButton:SetupMenu(function(_, rootDescription)
-		local shown = ShownFilters()
-		if shown then
-			ns.AddGridFilterMenu(ShownName(frame), shown, rootDescription, ChangedList)
-		end
+		ns.AddGridFilterMenu(ShownName(frame), ShownFilters(), rootDescription, ChangedList)
 	end)
 end
 
@@ -886,8 +884,7 @@ local function CreateGrid()
 	frame.filterButton = CreateFrame("DropdownButton", "ClickyGridFilter", frame, "WowStyle1FilterDropdownTemplate")
 	frame.filterButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(693 - VIEW_X - VIEW_WIDTH - 16), -(VIEW_Y - 18) / 2)
 	SetUpFilters(frame.filterButton)
-	-- The Macros panel's arrow, right of the Filter button, in the room left to the window's edge. It
-	-- stays there on the tabs without a Filter button.
+	-- The Macros panel's arrow, right of the Filter button, in the room left to the window's edge.
 	frame.panelToggle = ns.CreatePanelToggle(frame)
 	frame.panelToggle:SetPoint("LEFT", frame.filterButton, "RIGHT", 4, 0)
 

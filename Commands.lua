@@ -34,8 +34,8 @@ local function DebugLines()
 	Add(("Clicky %s"):format(tostring(C_AddOns.GetAddOnMetadata(ADDON, "Version"))))
 	ns.Sync("debug")
 	local list = ns.GetToyList()
-	Add(("toy list: %d toys from build %s (game counts %d)"):format(
-		#list.ids, tostring(ns.TOY_LIST_BUILD), C_ToyBox.GetNumToys()))
+	Add(("toy list: %d toys from build %s (game counts %d), entry flags from build %s"):format(
+		#list.ids, tostring(ns.TOY_LIST_BUILD), C_ToyBox.GetNumToys(), tostring(ns.ENTRY_FLAGS_BUILD)))
 	Add(("a macro holds up to %d items"):format(ns.MACRO_ENTRY_CAP))
 	Add(("grid: %s"):format(ns.GetGridState()))
 	Add("toys: " .. ns.GetToyBoxState())

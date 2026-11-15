@@ -218,10 +218,10 @@ describe("README.md", function()
 		assert(Texts()[add], "the entry menu has README's " .. add)
 	end)
 
-	it("Good to know: a tab each for toys, mounts, pets, spells and items; the filters on Toys, not Spells", function()
+	it("Good to know: a tab each for toys, mounts, pets, spells and items, each with a Filter menu", function()
 		local toys, mounts, pets, spells, items = Says("a tab each for%s+%*%*([^*]+)%*%*,%s+%*%*([^*]+)%*%*,%s+%*%*([^*]+)%*%*,%s+"
 			.. "%*%*([^*]+)%*%* and%s+%*%*([^*]+)%*%*", "the grid's tabs")
-		Says("Toys,%s+Mounts%s+and%s+Pets%s+have%s+their%s+own%s+%*%*Filter%*%*%s+menus", "the filters on those tabs")
+		Says("Each%s+tab%s+has%s+its%s+own%s+%*%*Filter%*%*%s+menu", "a Filter menu on every tab")
 		local world = wow.New({
 			toys = { { id = PIRATE, name = "Pirate's Costume" } },
 			spells = { { id = 500, name = "Path of the Fire" } },
@@ -236,9 +236,9 @@ describe("README.md", function()
 		local labels = {}
 		for i, tab in ipairs(grid.Tabs) do labels[i] = tab.text:match("^(%a+)") end
 		assert.are.same({ toys, mounts, pets, spells, items }, labels, "the tabs, in README's order")
-		for i, filtered in ipairs({ true, true, true, false, false }) do
-			grid.Tabs[i].scripts.OnClick(grid.Tabs[i])
-			eq(grid.filterButton:IsShown(), filtered, labels[i] .. "'s Filter menu")
+		for i, tab in ipairs(grid.Tabs) do
+			tab.scripts.OnClick(tab)
+			eq(grid.filterButton:IsShown(), true, labels[i] .. "'s Filter menu")
 		end
 	end)
 

@@ -185,6 +185,9 @@ describe("ToyList.lua", function()
 import sys
 sys.path.insert(0, "tools")
 import update_toys as u
+import write_entry_flags as w
+flags_runs = []
+w.main = flags_runs.append # the flags step is tested in test_entry_flags.lua; here only that it runs
 CSV = {
     "Toy": 'SourceText_lang,ID,ItemID,Flags,SourceTypeEnum\n"Drop, rare",1,5,4,1\nVendor,2,40,6,1\n',
     "SkillLineAbility": "ID,SkillLine,Spell\n1,7,300\n2,7,0\n3,7,100\n4,8,300\n",
@@ -213,6 +216,7 @@ u.main()
 assert open(u.LIST_PATH).read() == text
 print(u.read_entries(text))
 sets = u.read_hidden(text)
+print("flags step ran for builds", flags_runs)
 print("hidden", sorted(sets["TOY_HIDDEN"]), sorted(sets["MOUNT_HIDDEN"]), sorted(sets["PET_HIDDEN"]),
       "random", sorted(sets["PET_RANDOM_LOOK"]))
 print("sources", sorted(sets["TOY_SOURCE"].items()), sorted(sets["PET_SOURCE"].items()),
@@ -238,6 +242,8 @@ print("sources", sorted(sets["TOY_SOURCE"].items()), sorted(sets["PET_SOURCE"].i
 		assert.is_true(passed, out)
 		assert.is_truthy(out:find("2 toys (1 listed only when owned), 7 spells, 2 items, 2 mounts (1 listed only when collected), 10 pet looks (2 species listed only when owned) in the game; 25 listed", 1, true), out)
 		assert.is_truthy(out:find("hidden [40] [3] [7, 8] random [9]", 1, true), out)
+		-- Each run of the update script writes EntryFlags.lua for the build it wrote the list for.
+		assert.is_truthy(out:find("flags step ran for builds ['1.2.3', '1.2.3']", 1, true), out)
 		-- Toys 5 and 40 come from a vendor (1); species 7 has no source (-1); mount type 230 has no
 		-- flags (a ground mount), 424 has 5 (flying and dragonriding).
 		assert.is_truthy(out:find("sources [(5, 1), (40, 1)] [(8, 4), (9, 0), (40, 2)] mount types [(424, 5)]", 1, true), out)

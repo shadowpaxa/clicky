@@ -1069,6 +1069,7 @@ describe("journeys", function()
 		eq(later.prints[1]:gsub("^|cff33ff99Clicky|r: ", ""), "6 toys owned.")
 		local debug = Debug(later)
 		ok(debug:find("toy list: 6 toys from build test", 1, true), debug)
+		ok(debug:find("entry flags from build " .. later.ns.ENTRY_FLAGS_BUILD, 1, true), debug)
 		-- A toy listed after a spell is stored by its place in the whole list.
 		local mixed = World({ toyList = { PIRATE, "s500", ORB, "i600", GNOME } })
 		eq(mixed.ns.GetToyList().index[GNOME], 4)
@@ -4945,7 +4946,7 @@ describe("journeys", function()
 			list({ world.ns.GetGridPlace() }, { "toys", 1, 17 }, "and back")
 		end)
 
-		it("the filter button is on the Toys, Mounts and Pets tabs, not Spells or Items; the toys' filters change the toys only", function()
+		it("the filter button is on every tab; the toys' filters change the toys only", function()
 			local world = GridWorld()
 			local filterButton = world.env.ClickyGridFilter
 			ok(filterButton:IsShown(), "on the Toys tab")
@@ -4958,10 +4959,10 @@ describe("journeys", function()
 			menu[1].toggle() -- Collected off
 			list(TabTexts(world), { "Toys (0)", "Mounts (0)", "Pets (0)", "Spells (4)", "Items (4)" }, "and so does Collected off")
 			ClickTab(world, SPELLS_TAB)
-			ok(not filterButton:IsShown(), "not on the Spells tab")
+			ok(filterButton:IsShown(), "on the Spells tab")
 			list(ShownKeys(world), { OVER, FIRE, STORM, HOME })
 			ClickTab(world, ITEMS_TAB)
-			ok(not filterButton:IsShown(), "nor the Items tab")
+			ok(filterButton:IsShown(), "on the Items tab, though no macro holds an item")
 			ClickTab(world, 2)
 			ok(filterButton:IsShown(), "on the Mounts tab")
 			ClickTab(world, 3)
@@ -5528,7 +5529,7 @@ describe("journeys", function()
 			local out = {}
 			for _, entry in ipairs(world:GridFilterMenu().all) do
 				if not entry.path:find(" > ", 1, true) then
-					out[#out + 1] = (entry.kind == "title" and "title:" or "") .. entry.text
+					out[#out + 1] = entry.kind == "divider" and "-" or ((entry.kind == "title" and "title:" or "") .. entry.text)
 				end
 			end
 			return out
@@ -5536,18 +5537,19 @@ describe("journeys", function()
 
 		it("15. each tab's Filter menu is its Blizzard window's: the same entries, in the same order", function()
 			local world = PetWorld()
-			list(MenuTop(world), { "Collected", "Not Collected", "Usable Only", "Sources", "Expansion" },
-				"the Toy Box's (Blizzard_ToyBox.lua:109-138)")
+			list(MenuTop(world), { "Collected", "Not Collected", "Usable Only", "Instant Only", "Usable in Instances",
+				"Usable in Any Zone", "Usable Indoors", "Unrestricted Movement", "Sources", "Expansion", "-", "Effects",
+				"In a Macro" }, "the Toy Box's (Blizzard_ToyBox.lua:109-138), with Clicky's own after Usable Only and Expansion")
 			local menu = world:GridFilterMenu()
 			eq(menu.find("Sources > Check All").kind, "button")
 			eq(menu.find("Sources > Source 12").kind, "checkbox", "each source the game says the Toy Box offers")
 			eq(menu.find("Expansion > Expansion 0").kind, "checkbox", "the expansions, named from 0")
 			ClickTab(world, MOUNTS_TAB)
 			list(MenuTop(world), { "Collected", "Not Collected", "Unusable", "title:Type", "Ground", "Flying", "Aquatic",
-				"Skyriding", "Ride Along", "Sources" }, "the Mount Journal's (Blizzard_MountCollection.lua:221-258)")
+				"Skyriding", "Ride Along", "Sources", "-", "In a Macro" }, "the Mount Journal's (Blizzard_MountCollection.lua:221-258)")
 			ClickTab(world, PETS_TAB)
-			list(MenuTop(world), { "Collected", "Not Collected", "title:Pet Types", "Battle Pets", "Non-Combat Pets",
-				"Pet Families", "Sources", "Sort By" }, "the Pet Journal's (Blizzard_PetCollection.lua:172-212)")
+			list(MenuTop(world), { "Collected", "Not Collected", "-", "title:Pet Types", "Battle Pets", "Non-Combat Pets",
+				"Pet Families", "Sources", "Sort By", "-", "In a Macro" }, "the Pet Journal's (Blizzard_PetCollection.lua:172-212)")
 			menu = world:GridFilterMenu()
 			eq(menu.find("Pet Families > Family 10").kind, "checkbox")
 			eq(menu.find("Sort By > Level").kind, "radio")
@@ -6249,6 +6251,335 @@ describe("journeys", function()
 			ClickTab(later, PETS_TAB)
 			list(Shown(later), { BLUE_CAT, "p40:302" }, "the grid lists the look; the 0 only while a pet's look is unlisted")
 			eq(#later:TakeErrors(), 0)
+		end)
+	end)
+
+	-- Journey 15: the grid's own filters, which read each entry's letters in ns.ENTRY_FLAGS
+	-- (GridFilters.lua). The tests give the entries they use letters of their own, so they don't depend
+	-- on the shipped EntryFlags.lua.
+	describe("15. The grid's flag filters", function()
+		-- Toys 101-111; each toy's letters, beside it. 101 is starred, so Favorite Toys holds it.
+		local FLAGS = { [101] = "PN", [102] = "P", [103] = "I", [104] = "Z", [105] = "E", [106] = "L", [107] = "S",
+			[109] = "PO", [110] = "H", [111] = "F", s500 = "I", i600 = "IN", i601 = "P",
+			i602 = "H", m6 = "I", m9 = "I" }
+		local MOUNTS_TAB, SPELLS_TAB, ITEMS_TAB = 2, 4, 5
+
+		local function FlagWorld()
+			local toys, entries = {}, {}
+			for id = 101, 111 do
+				toys[#toys + 1] = { id = id, name = "Toy " .. id, favorite = id == 101 or nil }
+				entries[#entries + 1] = id
+			end
+			for _, key in ipairs({ "s500", "s501", "i600", "i601", "i602", "m6", "m3", "m9", "p40:300" }) do entries[#entries + 1] = key end
+			local world = World({ toys = toys, toyList = entries,
+				spells = { { id = 500, name = "Spell 500" }, { id = 501, name = "Spell 501" } },
+				items = { { id = 600, name = "Item 600" }, { id = 601, name = "Item 601" }, { id = 602, name = "Item 602" } },
+				mounts = { { id = 6, name = "Mount 6", spell = 458 }, { id = 3, name = "Mount 3", spell = 6777 },
+					{ id = 9, name = "Mount 9", spell = 8395 } },
+				pets = { { guid = "BattlePet-0-000000000A01", species = 40, display = 300, name = "Cat" } } })
+			world:LoadCollections()
+			world:OpenToyBox()
+			world.ns.ENTRY_FLAGS = {}
+			for key, letters in pairs(FLAGS) do world.ns.ENTRY_FLAGS[key] = letters end
+			return world
+		end
+
+		local function ClickTab(world, index)
+			local tab = world.env.ClickyGrid.Tabs[index]
+			tab.scripts.OnClick(tab, "LeftButton", false)
+		end
+
+		-- What the grid lists on a tab, sorted: the entries the filters let through.
+		local function Listed(world, tab)
+			local ns = world.ns
+			local keys = { unpack(ns.GridSections(ns.GetGridFilters(), "")[tab].keys) }
+			table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+			return keys
+		end
+		local function Sorted(keys)
+			local out = { unpack(keys) }
+			table.sort(out, function(a, b) return tostring(a) < tostring(b) end)
+			return out
+		end
+		local function Top(world)
+			local out = {}
+			for _, entry in ipairs(world:GridFilterMenu().all) do
+				if not entry.path:find(" > ", 1, true) then
+					out[#out + 1] = entry.kind == "divider" and "-" or ((entry.kind == "title" and "title:" or "") .. entry.text)
+				end
+			end
+			return out
+		end
+		-- The grid's buttons that are shown, as the player sees the tab.
+		local function OnScreen(world)
+			local keys = {}
+			for _, button in ipairs(world.env.ClickyGrid.buttons) do
+				if button:IsShown() then keys[#keys + 1] = button.entry end
+			end
+			return Sorted(keys)
+		end
+		local function Ids(ids) return Sorted(ids) end
+		local function Without(all, hidden)
+			local out = {}
+			for _, key in ipairs(all) do
+				if not hidden[key] then out[#out + 1] = key end
+			end
+			return out
+		end
+		local EVERY_TOY = { 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111 }
+
+		it("building a raid-night macro: Placeables and Usable in Instances list the placeable toys that work in instances", function()
+			local world = FlagWorld()
+			list(Listed(world, 1), Ids(EVERY_TOY), "every toy to begin with")
+			world:GridFilterMenu().find("Effects > Placeables").toggle()
+			list(Listed(world, 1), Ids({ 101, 102, 109 }), "the toys that place an object")
+			world:GridFilterMenu().find("Usable in Instances").toggle()
+			list(Listed(world, 1), Ids({ 102, 109 }), "without the one not usable in instances")
+			list(OnScreen(world), Ids({ 102, 109 }), "and that is what the grid shows")
+			world:GridFilterMenu().find("Effects > Placeables").toggle()
+			list(Listed(world, 1), Without(Ids(EVERY_TOY), { [101] = true }), "Usable in Instances alone")
+			list(world:TakeErrors(), {})
+		end)
+
+		it("each box that narrows hides or keeps only the entries with its letter", function()
+			local world = FlagWorld()
+			local function Check(label, want)
+				local entry = world:GridFilterMenu().find(label)
+				entry.toggle()
+				list(Listed(world, 1), want, label)
+				entry.toggle()
+				list(Listed(world, 1), Ids(EVERY_TOY), label .. " unticked again")
+			end
+			Check("Instant Only", Ids({ 103 }))
+			Check("Usable in Instances", Without(Ids(EVERY_TOY), { [101] = true }))
+			Check("Usable in Any Zone", Without(Ids(EVERY_TOY), { [104] = true }))
+			Check("Usable Indoors", Without(Ids(EVERY_TOY), { [109] = true }))
+			Check("Unrestricted Movement", Without(Ids(EVERY_TOY), { [110] = true }))
+			world:GridFilterMenu().find("Usable in Instances").toggle()
+			world:GridFilterMenu().find("Usable Indoors").toggle()
+			list(Listed(world, 1), Without(Ids(EVERY_TOY), { [101] = true, [109] = true }), "two together narrow more")
+			list(world:TakeErrors(), {})
+		end)
+
+		it("Effects add up: two ticked list the entries with either; Altered Reality is L or S; Restricted Movement is H", function()
+			local world = FlagWorld()
+			local function Tick(label) world:GridFilterMenu().find("Effects > " .. label).toggle() end
+			Tick("Hearthstones")
+			list(Listed(world, 1), Ids({ 105 }))
+			Tick("Movement")
+			list(Listed(world, 1), Ids({ 105, 111 }), "Hearthstones and Movement together")
+			Tick("Hearthstones")
+			Tick("Movement")
+			Tick("Altered Reality")
+			list(Listed(world, 1), Ids({ 106, 107 }), "Altered Reality: either letter")
+			Tick("Altered Reality")
+			Tick("Restricted Movement")
+			list(Listed(world, 1), Ids({ 110 }), "Restricted Movement shows the ones that restrict")
+			Tick("Restricted Movement")
+			world:GridFilterMenu().find("Unrestricted Movement").toggle()
+			list(Listed(world, 1), Without(Ids(EVERY_TOY), { [110] = true }), "Unrestricted Movement hides them")
+			list(world:TakeErrors(), {})
+		end)
+
+		it("Instant Only on the Spells tab; Mounts has only the Mount Journal's filters and In a Macro, and Items only In a Macro", function()
+			local world = FlagWorld()
+			ClickTab(world, MOUNTS_TAB)
+			for _, entry in ipairs(world:GridFilterMenu().all) do
+				ok(entry.text ~= "Instant Only", "Mounts has no Instant Only")
+			end
+			ClickTab(world, SPELLS_TAB)
+			list(Listed(world, 4), { "s500", "s501" }, "the Spells tab has its own, still unticked")
+			world:GridFilterMenu().find("Instant Only").toggle()
+			list(Listed(world, 4), { "s500" }, "the instant spells")
+			list(OnScreen(world), { "s500" }, "as the grid shows")
+			ClickTab(world, ITEMS_TAB)
+			list(Top(world), { "In a Macro" }, "Items has In a Macro only")
+			list(Listed(world, 5), { "i600", "i601", "i602" }, "every item carried, whatever its letters")
+			list(world:TakeErrors(), {})
+		end)
+
+		-- The names under a submenu of the open menu, and the menu's top level as the player reads it.
+		local function Under(menu, name, kind)
+			local out = {}
+			for _, entry in ipairs(menu.all) do
+				if entry.path:sub(1, #name + 3) == name .. " > " and (kind == nil or entry.kind == kind) then
+					out[#out + 1] = entry.text
+				end
+			end
+			return out
+		end
+		-- A world with macros: Alpha {101, 102, 103}, Beta {103, 104}, Spellbound {s500}, Rides {m6}.
+		local function MacroWorld()
+			local world = FlagWorld()
+			local ns = world.ns
+			local function Make(name, keys) return assert(ns.MakeMacro(name, keys)) end
+			local macros = { Alpha = Make("Alpha", { 101, 102, 103 }), Beta = Make("Beta", { 103, 104 }),
+				Spellbound = Make("Spellbound", "s500"), Rides = Make("Rides", "m6") }
+			world:Advance(1)
+			return world, macros
+		end
+
+		it("In a Macro lists the player's macros that hold the tab's kind, not the built-in ones", function()
+			local world = MacroWorld()
+			list(Under(world:GridFilterMenu(), "In a Macro", "checkbox"), { "Alpha", "Beta" }, "Toys: Favorite Toys holds a toy, and isn't listed")
+			ClickTab(world, MOUNTS_TAB)
+			list(Under(world:GridFilterMenu(), "In a Macro", "checkbox"), { "Rides" })
+			ClickTab(world, SPELLS_TAB)
+			list(Under(world:GridFilterMenu(), "In a Macro", "checkbox"), { "Spellbound" })
+			ClickTab(world, ITEMS_TAB)
+			ok(world.env.ClickyGridFilter:IsShown(), "Items has its Filter button")
+			list(Top(world), { "In a Macro" })
+			list(Under(world:GridFilterMenu(), "In a Macro"), { "None" }, "no macro holds an item")
+			local before = Listed(world, 5)
+			world:GridFilterMenu().find("In a Macro > None").toggle()
+			list(Listed(world, 5), before, "None is disabled: choosing it filters nothing out")
+			ok(world.ns.GridFiltersAreDefault("items", world.ns.GetGridFilters().items), "and changes no filter")
+			assert(world.ns.MakeMacro("Rings", "i600"))
+			world:Advance(1)
+			list(Under(world:GridFilterMenu(), "In a Macro"), { "Rings" }, "a macro holds an item: no None")
+			world:GridFilterMenu().find("In a Macro > Rings").toggle()
+			list(Listed(world, 5), { "i600" }, "Rings' item")
+			list(world:TakeErrors(), {})
+		end)
+
+		it("ticking a macro lists its entries; two add up; a narrowing box narrows them", function()
+			local world = MacroWorld()
+			local function Tick(label) world:GridFilterMenu().find(label).toggle() end
+			Tick("In a Macro > Alpha")
+			list(Listed(world, 1), Ids({ 101, 102, 103 }), "Alpha's toys")
+			list(OnScreen(world), Ids({ 101, 102, 103 }), "as the grid shows")
+			Tick("In a Macro > Beta")
+			list(Listed(world, 1), Ids({ 101, 102, 103, 104 }), "Alpha and Beta add up")
+			Tick("In a Macro > Alpha")
+			list(Listed(world, 1), Ids({ 103, 104 }), "Beta only")
+			Tick("In a Macro > Alpha")
+			Tick("In a Macro > Beta")
+			Tick("Effects > Placeables")
+			Tick("Usable in Instances")
+			list(Listed(world, 1), Ids({ 102 }), "Alpha's placeable toys that work in instances")
+			list(world:TakeErrors(), {})
+		end)
+
+		it("a ticked macro deleted, or left with nothing of the tab's kind, is unticked; the reset button follows", function()
+			local world, macros = MacroWorld()
+			local ns = world.ns
+			local filterButton = world.env.ClickyGridFilter
+			local function Tick(label) world:GridFilterMenu().find(label).toggle() end
+			ClickTab(world, SPELLS_TAB)
+			Tick("In a Macro > Spellbound")
+			ClickTab(world, 1)
+			Tick("In a Macro > Alpha")
+			Tick("In a Macro > Beta")
+			ok(filterButton.resetShown, "the Reset button shows")
+			assert(ns.DeleteMacro(ns.GetMacro(macros.Alpha.id)))
+			world:Advance(1)
+			list(Listed(world, 1), Ids({ 103, 104 }), "Alpha deleted: Beta's toys")
+			eq(world:GridFilterMenu().find("In a Macro").label(), "In a Macro (1)", "Beta is the one ticked")
+			-- Beta keeps a spell, so it is still a macro, but In a Macro on Toys no longer lists it.
+			assert(ns.SetEntry(ns.GetMacro(macros.Beta.id), "s500", true))
+			assert(ns.SetEntry(ns.GetMacro(macros.Beta.id), { 103, 104 }, false))
+			world:Advance(1)
+			list(Listed(world, 1), Ids(EVERY_TOY), "Beta holds no toy: unticked, so every toy is listed")
+			ok(ns.GridFiltersAreDefault("toys", ns.GetGridFilters().toys), "the toys' filters are the defaults again")
+			ok(not filterButton.resetShown, "and the Reset button hides")
+			assert(ns.SetEntry(ns.GetMacro(macros.Beta.id), 103, true))
+			world:Advance(1)
+			list(Listed(world, 1), Ids(EVERY_TOY), "a toy back in Beta doesn't tick it again")
+			list(Listed(world, 4), { "s500" }, "the Spells tab's tick of Spellbound stays")
+			assert(ns.DeleteMacro(ns.GetMacro(macros.Spellbound.id)))
+			world:Advance(1)
+			list(Listed(world, 4), { "s500", "s501" }, "Spellbound deleted, with the Toys tab shown: Spells' tick goes too")
+			eq(next(ns.GetGridFilters().spells.macros), nil)
+			list(world:TakeErrors(), {})
+		end)
+
+		it("each tab's filter menu has Clicky's boxes where they go: dividers only above the submenus that follow", function()
+			local world = MacroWorld()
+			list(Top(world), { "Collected", "Not Collected", "Usable Only", "Instant Only", "Usable in Instances",
+				"Usable in Any Zone", "Usable Indoors", "Unrestricted Movement", "Sources", "Expansion", "-", "Effects",
+				"In a Macro" })
+			list(Under(world:GridFilterMenu(), "Effects", "checkbox"), { "Hearthstones", "Movement", "Transformations",
+				"Transform Others", "Altered Reality", "Remote Control", "Placeables", "Vehicles",
+				"Restricted Movement" })
+			ClickTab(world, MOUNTS_TAB)
+			list(Top(world), { "Collected", "Not Collected", "Unusable", "title:Type", "Ground", "Flying",
+				"Aquatic", "Skyriding", "Ride Along", "Sources", "-", "In a Macro" })
+			ClickTab(world, SPELLS_TAB)
+			list(Top(world), { "Instant Only", "In a Macro" }, "no divider: nothing from the journals above")
+			ClickTab(world, 3)
+			list(Top(world), { "Collected", "Not Collected", "-", "title:Pet Types", "Battle Pets", "Non-Combat Pets",
+				"Pet Families", "Sources", "Sort By", "-", "In a Macro" }, "no macro holds a pet: In a Macro still shows")
+			assert(world.ns.MakeMacro("Pals", "p40:300"))
+			world:Advance(1)
+			list(Top(world), { "Collected", "Not Collected", "-", "title:Pet Types", "Battle Pets", "Non-Combat Pets",
+				"Pet Families", "Sources", "Sort By", "-", "In a Macro" }, "a macro holds a pet: after Sort By")
+			world:GridFilterMenu().find("In a Macro > Pals").toggle()
+			list(Listed(world, 3), { "p40:300" }, "Pals' pet")
+			list(world:TakeErrors(), {})
+		end)
+
+		it("a submenu's label counts what is ticked in it, and changes at once when a box in it is clicked", function()
+			local world = MacroWorld()
+			local menu = world:GridFilterMenu()
+			local sources = #Under(menu, "Sources", "checkbox")
+			ok(sources > 1, "the Toy Box offers sources")
+			eq(menu.find("Sources").label(), ("Sources (%d)"):format(sources), "every source ticked")
+			eq(menu.find("Expansion").label(), ("Expansion (%d)"):format(#Under(menu, "Expansion", "checkbox")))
+			eq(menu.find("Effects").label(), "Effects", "none ticked: just the name")
+			eq(menu.find("In a Macro").label(), "In a Macro")
+			menu.find("Sources > Source 1").toggle()
+			eq(menu.find("Sources").label(), ("Sources (%d)"):format(sources - 1), "a source unticked, with the menu still open")
+			menu.find("Expansion > Expansion 0").toggle()
+			eq(menu.find("Expansion").label(), ("Expansion (%d)"):format(#Under(menu, "Expansion", "checkbox") - 1))
+			menu.find("Effects > Hearthstones").toggle()
+			eq(menu.find("Effects").label(), "Effects (1)")
+			menu.find("Effects > Movement").toggle()
+			eq(menu.find("Effects").label(), "Effects (2)")
+			menu.find("Effects > Movement").toggle()
+			eq(menu.find("Effects").label(), "Effects (1)")
+			menu.find("In a Macro > Alpha").toggle()
+			menu.find("In a Macro > Beta").toggle()
+			eq(menu.find("In a Macro").label(), "In a Macro (2)")
+			eq(world:GridFilterMenu().find("In a Macro").label(), "In a Macro (2)", "and the menu opened again")
+			ClickTab(world, 3)
+			menu = world:GridFilterMenu()
+			local families = #Under(menu, "Pet Families", "checkbox")
+			eq(menu.find("Pet Families").label(), ("Pet Families (%d)"):format(families))
+			menu.find("Pet Families > Family 2").toggle()
+			eq(menu.find("Pet Families").label(), ("Pet Families (%d)"):format(families - 1))
+			list(world:TakeErrors(), {})
+		end)
+
+		it("resetting the filters unticks the new boxes and macros", function()
+			local world = MacroWorld()
+			local menu = world:GridFilterMenu()
+			menu.find("Instant Only").toggle()
+			menu.find("Usable in Instances").toggle()
+			menu.find("Effects > Placeables").toggle()
+			menu.find("In a Macro > Alpha").toggle()
+			ok(world.env.ClickyGridFilter.resetShown, "the Reset button shows")
+			local toys = world.ns.GetGridFilters().toys
+			ok(toys.instantOnly and toys.inInstances and toys.placeables, "the boxes are ticked")
+			local alpha
+			for _, m in ipairs(world.ns.GetMacros()) do
+				if m.name == "Alpha" then alpha = m end
+			end
+			eq(toys.macros[alpha.id], true, "and Alpha")
+			world.env.ClickyGridFilter.defaultCallback()
+			world:Advance(1)
+			ok(world.ns.GridFiltersAreDefault("toys", world.ns.GetGridFilters().toys), "the toys' filters are the defaults")
+			list(Listed(world, 1), Ids(EVERY_TOY), "every toy again")
+			menu = world:GridFilterMenu()
+			eq(menu.find("Effects").label(), "Effects")
+			eq(menu.find("In a Macro").label(), "In a Macro")
+			eq(menu.find("Instant Only").isSelected(), false)
+			eq(world.ns.DescribeGridFilters(world.ns.GetGridFilters().toys), "collected true, not collected false, "
+				.. "usable only false, sources off none, expansions off none, instant only false, usable in instances false, "
+				.. "usable in any zone false, usable indoors false, unrestricted movement false, hearthstones false, "
+				.. "movement false, transformations false, transform others false, altered reality false, "
+				.. "remote control false, placeables false, vehicles false, restricted movement false, "
+				.. "in a macro none", "/clicky debug lists every box")
+			list(world:TakeErrors(), {})
 		end)
 	end)
 

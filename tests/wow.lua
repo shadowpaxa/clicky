@@ -1145,29 +1145,69 @@ end
 -- checkboxes, radios, buttons (each one a submenu its entries are added to), titles, spacers and
 -- dividers. Every entry goes in all, with its path ("Sources > Source 1"); a choice checks the
 -- reset button again (WowDropdownFilterBehaviorMixin:OnMenuResponse, MenuTemplates.lua:906-909).
-function MenuDescription(dropdown, all, path)
+function MenuDescription(dropdown, all, path, parent)
 	local description = {}
 	local function Add(entry)
+		entry.parent = parent
 		entry.path = path and (path .. " > " .. tostring(entry.text)) or tostring(entry.text)
 		all[#all + 1] = entry
 		return entry
 	end
+	-- A checkbox's default response is Refresh (MenuTemplates.lua:341): the menu it is in is
+	-- initialized again, then each menu above it (MenuManagerMixin:AttributeRespond,
+	-- Blizzard_Menu/Menu.lua:2248-2261), which runs each button's initializers there again. A radio
+	-- has none (MenuTemplates.lua:345-357), so its menus close (Menu.lua:2233); closing isn't modeled.
+	local function Refresh()
+		local menu = parent
+		while true do
+			for _, entry in ipairs(all) do
+				if entry.kind == "button" and entry.parent == menu then entry.initialize() end
+			end
+			if not menu then break end
+			menu = menu.parent
+		end
+	end
 	function description.CreateCheckbox(_, text, isSelected, setSelected, data)
 		Add({ kind = "checkbox", text = text, isSelected = function() return isSelected(data) end,
-			toggle = function() setSelected(data) dropdown:ValidateResetState() end })
+			toggle = function() setSelected(data) Refresh() dropdown:ValidateResetState() end })
 	end
 	function description.CreateRadio(_, text, isSelected, setSelected, data)
 		Add({ kind = "radio", text = text, isSelected = function() return isSelected(data) end,
 			toggle = function() setSelected(data) dropdown:ValidateResetState() end })
 	end
+	-- A button's own initializer draws the text it was made with (MenuTemplates.lua:294-298); the
+	-- ones added with AddInitializer (Menu.lua:443-445) run after it, each time it is initialized.
+	-- entry.label() is the text as drawn. A submenu's entries are found by its name without a count
+	-- ("Sources > Check All"): only this stub names paths so.
 	function description.CreateButton(_, text, callback, data)
-		local entry = Add({ kind = "button", text = text,
-			toggle = function() if callback then callback(data) end dropdown:ValidateResetState() end })
-		return MenuDescription(dropdown, all, entry.path)
+		local name = text:gsub(" %(%d+%)$", "")
+		local entry = { kind = "button", text = name, initializers = {} }
+		local frame
+		frame = { fontString = { SetTextToFit = function(_, drawn) frame.drawn = drawn end } }
+		function entry.initialize()
+			frame.fontString:SetTextToFit(text)
+			for _, initializer in ipairs(entry.initializers) do initializer(frame, entry) end
+		end
+		function entry.label()
+			if frame.drawn == nil then entry.initialize() end
+			return frame.drawn
+		end
+		-- A disabled entry can't be chosen (MenuElementDescriptionProxyMixin:SetEnabled and
+		-- CanSelect, Blizzard_Menu/Menu.lua:706-708, 830-832).
+		entry.toggle = function()
+			if entry.enabled == false then return end
+			if callback then callback(data) end
+			dropdown:ValidateResetState()
+		end
+		Add(entry)
+		local submenu = MenuDescription(dropdown, all, entry.path, entry)
+		function submenu.AddInitializer(_, initializer) entry.initializers[#entry.initializers + 1] = initializer end
+		function submenu.SetEnabled(_, enabled) entry.enabled = enabled and true or false end
+		return submenu
 	end
 	function description.CreateTitle(_, text) Add({ kind = "title", text = text }) end
 	function description.CreateSpacer() end
-	function description.CreateDivider() end
+	function description.CreateDivider() Add({ kind = "divider", text = "" }) end
 	return description
 end
 

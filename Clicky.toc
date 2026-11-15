@@ -10,6 +10,7 @@ Core.lua
 Debug.lua
 Codec.lua
 ToyList.lua
+EntryFlags.lua
 Entries.lua
 Toys.lua
 Mounts.lua

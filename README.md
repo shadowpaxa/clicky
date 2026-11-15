@@ -5,7 +5,7 @@ together in a macro, such as your costumes, your hearthstones or your portals. C
 uses a random one, and right-clicking it opens a drawer so you can pick one yourself. Your macros
 are ordinary WoW macros, so they follow you to every computer you play on.
 
-![Clicky's grid on its Spells tab, with a spell's right-click menu offering the player's macros and "Add to new macro...", and the Macros panel beside it showing the Portal macro's toys and spells](https://raw.githubusercontent.com/shadowpaxa/clicky/main/docs/images/panel.png)
+![Clicky's grid listing toys by name in Select Mode, with two selected and their right-click menu offering the player's macros and "Add to new macro...", and the Macros panel beside it showing the Boomerang macro's toys](https://raw.githubusercontent.com/shadowpaxa/clicky/main/docs/images/panel.png)
 
 ## Installation
 
@@ -58,9 +58,8 @@ drawer instead.
 
 ## Good to know
 
-- The grid has a tab each for **Toys**, **Mounts**, **Pets**, **Spells** and **Items**. Toys,
-  Mounts and Pets have their own **Filter** menus, so your Toy Box and journal filters stay as you
-  left them.
+- The grid has a tab each for **Toys**, **Mounts**, **Pets**, **Spells** and **Items**. Each
+  tab has its own **Filter** menu, so your Toy Box and journal filters stay as you left them.
 - The grid lists names. The round button at the top left of the window switches it to icons and
   back.
 - The search matches names, sources, expansions, mount types, pet families and words in the

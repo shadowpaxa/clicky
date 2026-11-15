@@ -39,9 +39,10 @@ Product decisions, so a change doesn't quietly undo one. Reviews check the code 
   list has (the spellbook's flyouts and the Professions book included), then the usable items in
   the bags or worn that the list has. The word for what a macro holds is "items" in messages,
   panel counts and the README; each built-in macro holds one kind, so its messages say "toys",
-  "mounts" or "pets". The grid has no "in a macro" filter or section; the check mark is the only
-  sign. An item that can be worn is chosen only from the drawer: the game's item
-  action wears it if it isn't worn instead of using it, so a click on the macro never picks it.
+  "mounts" or "pets". The grid has no "in a macro" section (an In a Macro filter since 2026-11-14);
+  the check mark is the only sign in the list. An item that can be worn is chosen only from the
+  drawer: the game's item action wears it if it isn't worn instead of using it, so a click on the
+  macro never picks it.
 - 2026-10-28: The grid's toys, spells and items are on tabs (Toys, Spells, Items), Blizzard's own,
   each with its count, as Appearances has Items and Sets; a tab shows its own entries, and the
   search looks at every tab. The filters are the toys' only, on the Toys tab (since 2026-10-29
@@ -80,6 +81,20 @@ Product decisions, so a change doesn't quietly undo one. Reviews check the code 
   other, on it alone. Select Mode belongs to its tab: another tab ends it.
 - 2026-11-14: The grid lists names by default; icons are a toggle in the Collections window's title
   bar.
+- 2026-11-14: Clicky's own filters (Instant Only, Usable in Instances, Usable in Any Zone, Usable
+  Indoors, Unrestricted Movement, Effects, In a Macro) are on Toys, with the Toy Box's own; Spells
+  has Instant Only. In a Macro is on every tab, and so is the Filter button: with no macro of the
+  tab's kind, In a Macro holds a disabled "None" (Items' menu is In a Macro alone, and a button that
+  came and went would trail macro changes by the grid's redraw). In a Macro reverses 2026-10-25's "no in a macro
+  filter". Each Effects box and
+  each narrowing box reads values from the game's database (no description text), and
+  tools/write_entry_flags.py names each value after TrinityCore's name for it, since Blizzard
+  documents none; tests/check_flags.py checks those names.
+  The boxes that hide leave an entry listed when the database lacks the fact. The Effects boxes
+  miss toys whose effect the database doesn't show. Instant Only misses an entry whose spell has no
+  cast time in the tables. Usable in Instances hides a toy with either of two marks: TrinityCore's
+  "not in raid instances", which its server enforces, and "not in instances", which it names but
+  doesn't enforce; which instances the game keeps a toy with either out of hasn't been seen in play.
 
 A Clicky macro is an ordinary general macro (in /macro) whose items are written into it, so it
 follows the player to any computer they play on, like the rest of their macros. Every macro follows
@@ -330,20 +345,43 @@ same message as a left click (journey 2).
    the grid keeps the place.
 4. Type in the search box to narrow the grid by name, source, expansion, mount type, pet family or
    any tooltip text (a pet not owned has no tooltip). The search looks at every tab, and each tab's
-   count follows it. On the Toys, Mounts and Pets tabs the **Filter** menu is the Toy Box's, the
-   Mount Journal's or the Pet Journal's: Toys has **Collected**, **Not Collected**, **Usable Only**
-   and **Sources** and **Expansion** submenus; Mounts has Collected, Not Collected, **Unusable**
-   (unticked, it hides collected mounts that can't be used here), a checkbox per mount **Type** and
-   Sources; Pets has Collected, Not Collected, **Battle Pets**, **Non-Combat Pets**, **Pet
-   Families**, Sources and **Sort By** (name, level, rarity or family). Each tab has its own, starts
-   with collected ones only, and its reset button puts that back. A toy or pet without a source, or
-   a toy whose expansion hasn't loaded, isn't hidden by those. A mount with several types shows
-   while any of them is ticked. The Spells and Items tabs have no filters. What the player doesn't
-   have is greyed out; a pet species not owned is one entry, which summons nothing. Not Collected
-   lists the same toys as the Toy Box's own Not Collected; on Mounts and Pets it leaves out what the
-   journals show only once collected. A toy, mount or pet species the game has no data for on this
-   computer isn't listed, and neither is a mount, pet look, spell or item Clicky's list doesn't
-   have.
+   count follows it. Every tab has a **Filter** menu. On Toys, Mounts and Pets it starts
+   with the Toy Box's, the Mount Journal's or the Pet Journal's: Toys has **Collected**, **Not
+   Collected**, **Usable Only** and **Sources** and **Expansion** submenus; Mounts has Collected, Not Collected,
+   **Unusable** (unticked, it hides collected mounts that can't be used here), a checkbox per mount
+   **Type** and Sources; Pets has Collected, Not Collected, **Battle Pets**, **Non-Combat Pets**,
+   **Pet Families**, Sources and **Sort By** (name, level, rarity or family). Clicky adds its own
+   (the game's tables say what an entry's spell does):
+   - Boxes beside the journal's own, each of which narrows the list: **Instant Only** (Toys and
+     Spells; it keeps the ones with no cast time that don't channel, since a channel stops when you
+     move), and on Toys **Usable in Instances**, **Usable in Any Zone**, **Usable Indoors** and
+     **Unrestricted Movement** (each hides what the game's tables mark as not for raid instances or
+     not for instances, what only works in some area, what only works outdoors and what restricts
+     your movement).
+   - **Effects** (Toys), a submenu whose ticks add up: **Hearthstones**, **Movement**
+     (slow fall, water walking, speed, a launch), **Transformations**, **Transform Others**,
+     **Altered Reality** (what only you see changes, in the world or over the screen), **Remote
+     Control**, **Placeables**, **Vehicles** and **Restricted Movement**. The list shows what does
+     any ticked one. Instant Only and the narrowing boxes work on top of it.
+   - **In a Macro** (every tab), a submenu of the player's macros that hold something
+     of the tab's kind (not the built-in ones, which are the stars). The list shows what's in any
+     ticked macro. A ticked macro that's deleted, or no longer holds anything of the tab's kind,
+     leaves the submenu and is unticked. While no macro holds the tab's kind, it holds only a
+     disabled **None**.
+   On Toys, Mounts and Pets, Effects (Toys) and In a Macro come after the
+   journal's own submenus, under a divider. Each submenu's label counts what is ticked in it
+   ("Effects (2)", "Sources (12)"), nothing when none is, and changes as soon as a box in it is
+   clicked. The boxes that hide keep an entry the game's tables say nothing about: under Usable in
+   Instances, Usable in Any Zone, Usable Indoors and Unrestricted Movement it stays listed. Effects
+   lists only the entries the tables say do it, so it misses a toy whose effect isn't in them.
+   Each tab has its own filters, which start as they show only what the player has, and its reset
+   button puts them back. A toy or pet without a source, or a toy whose expansion hasn't loaded,
+   isn't hidden by Sources or Expansion. A mount with several types shows while any of them is
+   ticked. What the player doesn't have is greyed out; a pet species not owned is one entry, which
+   summons nothing. Not Collected lists the same toys as the Toy Box's own Not Collected; on Mounts
+   and Pets it leaves out what the journals show only once collected. A toy, mount or pet species
+   the game has no data for on this computer isn't listed, and neither is a mount, pet look, spell
+   or item Clicky's list doesn't have.
 
 *Result:* the entry is used, on a bar, or linked. A name that hasn't loaded yet (after logging in or
 a reload) moves its entry into place when it arrives. A spell learned or an item
