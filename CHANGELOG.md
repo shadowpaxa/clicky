@@ -2,6 +2,8 @@
 
 ## 1.3.0
 
+- **The grid shows names by default.** The round button at the top left of the window switches it
+  to icons and back.
 - **Add many items to a macro at once.** Check **Select Mode** above the grid, click the ones you
   want (or **Select All**), then right-click one of them and tick your macro, or choose **Add to
   new macro...**.

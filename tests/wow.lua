@@ -87,6 +87,8 @@ end
 local LOOKS = {
 	EnableMouse = "ScriptRegion",
 	SetAtlas = "Texture", SetBlendMode = "Texture", SetColorTexture = "Texture", -- TextureBase
+	AddMaskTexture = "Texture", -- SimpleTextureAPIDocumentation.lua
+	SetHitRectInsets = "Frame", -- SimpleFrameAPIDocumentation.lua
 	SetHighlightTexture = "Button", SetNormalTexture = "Button", SetPushedTexture = "Button",
 	SetAutoFocus = "EditBox",
 	SetClampedToScreen = "Frame", SetDontSavePosition = "Frame", SetFrameStrata = "Frame", SetID = "Frame",
@@ -414,6 +416,8 @@ end
 
 function Frame:CreateTexture() return NewRegion(self, "texture") end
 function Frame:CreateFontString() return NewRegion(self, "fontstring") end
+-- Frame:CreateMaskTexture makes a MaskTexture (SimpleFrameAPIDocumentation.lua), which Clicky uses only for looks.
+function Frame:CreateMaskTexture() return NewRegion(self, "texture") end
 TYPED.SetTexture = { class = "Texture", fn = function(self, texture) self.texture = texture end }
 TYPED.SetDesaturated = { class = "Texture", fn = function(self, desaturated) self.desaturated = desaturated end }
 -- The texture SetHighlightTexture set, or one made for it (warcraft.wiki.gg API Button
@@ -2208,6 +2212,9 @@ function World:BuildEnv()
 	for i = 0, 11 do env["EXPANSION_NAME" .. i] = "Expansion " .. i end
 	env.bit = bit
 	env.NEW_CAPS = "NEW"
+	-- A color (Blizzard_SharedXMLBase/Color.lua's ColorMixin:GetRGB); its values are Blizzard's
+	-- (GlobalColors.lua in Ketho's annotations: 1.000, 0.125, 0.125).
+	env.RED_FONT_COLOR = { GetRGB = function() return 1, 0.125, 0.125 end }
 	-- Blizzard_Collections.lua:1
 	env.COLLECTIONS_FANFARE_ICON = "Interface/Icons/Item_Shop_GiftBox01"
 	env.DELETE = "Delete" -- the menu's entry is found by it

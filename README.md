@@ -61,6 +61,8 @@ drawer instead.
 - The grid has a tab each for **Toys**, **Mounts**, **Pets**, **Spells** and **Items**. Toys,
   Mounts and Pets have their own **Filter** menus, so your Toy Box and journal filters stay as you
   left them.
+- The grid lists names. The round button at the top left of the window switches it to icons and
+  back.
 - The search matches names, sources, expansions, mount types, pet families and words in the
   tooltip.
 - A check mark in the grid means it's already in one of your macros.

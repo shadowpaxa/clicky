@@ -262,6 +262,25 @@ describe("README.md", function()
 		assert.are.same({ [PIRATE] = true, [ORB] = true }, world.ns.MacroEntries(m), "both in the macro")
 	end)
 
+	it("Good to know: the grid lists names, and the round button at the window's top left switches it to icons and back", function()
+		Says("The%s+grid%s+lists%s+names%.", "the grid starts as a list of names")
+		Says("round%s+button%s+at%s+the%s+top%s+left%s+of%s+the%s+window%s+switches%s+it%s+to%s+icons%s+and%s+back",
+			"the round button switches to icons")
+		local world = World()
+		world:LoadCollections()
+		world:OpenToyBox()
+		local function View() return world.ns.GetGridState():match("made, (%a+) view") end
+		eq(View(), "list", "it starts as a list")
+		local toggle = world.env.ClickyGrid.listToggle
+		local point, relative = toggle:GetPoint()
+		eq(point, "TOPLEFT", "at the top left")
+		eq(relative, world.env.CollectionsJournal, "of the window")
+		world:MouseClick(toggle, "LeftButton")
+		eq(View(), "icons", "a click: icons")
+		world:MouseClick(toggle, "LeftButton")
+		eq(View(), "list", "and back")
+	end)
+
 	it("Pets: a click doesn't pick the pet you already have out, and prefers a starred one", function()
 		Says("never%s+the%s+one%s+that's%s+already%s+out", "the pet that's out isn't picked")
 		Says("a%s+starred%s+one%s+first", "a starred pet first")

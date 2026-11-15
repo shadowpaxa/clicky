@@ -141,6 +141,7 @@ read_globals = {
 	"strtrim",
 	"tostringall",
 	"ToyBox",
+	"RED_FONT_COLOR",
 	"UIErrorsFrame",
 	"UIParent",
 	"UISpecialFrames",

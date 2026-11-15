@@ -313,14 +313,23 @@ local function Run(seed, steps)
 					where .. ": tab " .. tostring(grid.Tabs[i].text) .. " for " .. #section.keys .. " " .. section.name)
 			end
 			assert(grid.filterButton:IsShown() == (shownTab <= 3), where .. ": the filter button is on the Toys, Mounts and Pets tabs")
-			local rows = ns.GridRows(sections[shownTab], 12)
-			local view = ns.GridView(rows, first)
+			-- List view is two columns 291 apart, icon view twelve 48 apart.
+			local inList = ns.GetGridState():find("made, list view", 1, true) ~= nil
+			local columns = inList and 2 or 12
+			local rows = ns.GridRows(sections[shownTab], columns)
+			local view = ns.GridView(rows, first, inList and ns.GridLayouts().list or ns.GridLayouts().icons)
 			local wantKeys = {}
 			for _, e in ipairs(view) do for _, key in ipairs(e.row.keys) do wantKeys[#wantKeys + 1] = key end end
 			local got = {}
 			for _, b in ipairs(grid.buttons) do if b:IsShown() then got[#got + 1] = b.entry end end
 			assert(#wantKeys == #got, where .. ": grid shows " .. #got .. " entries, wants " .. #wantKeys .. " " .. ns.GetGridState())
 			for i = 1, #wantKeys do assert(wantKeys[i] == got[i], where .. ": grid entry " .. i .. " is " .. tostring(got[i]) .. " wants " .. tostring(wantKeys[i])) end
+			for i = 1, #got do
+				local _, _, _, x = grid.buttons[i]:GetPoint()
+				assert(x == ((i - 1) % columns) * (inList and 291 or 48), where .. ": button " .. i .. " at " .. tostring(x) .. " in " .. (inList and "list" or "icon") .. " view")
+				assert(grid.buttons[i].name:IsShown() == inList, where .. ": names show only in list view")
+			end
+			assert(grid.listToggle.icon.texture == (inList and "Interface\\Icons\\inv_misc_notepicture1c" or "Interface\\Icons\\inv_misc_scrollunrolled01"), where .. ": the toggle's picture shows what a click does")
 			-- each shown button's click
 			for _, b in ipairs(grid.buttons) do
 				if b:IsShown() then
@@ -832,8 +841,25 @@ local function Run(seed, steps)
 			end
 		end,
 	}
+	ops[#ops + 1] = function()
+		-- The list view toggle: out of combat it switches the view and the entry at the top stays;
+		-- in combat it does nothing.
+		if not grid:IsVisible() then return end
+		local before, top = ns.GetGridState():find("list view", 1, true) ~= nil, nil
+		for _, b in ipairs(grid.buttons) do if b:IsShown() then top = top or b.entry end end
+		L("list view toggle" .. (world.combat and " in combat" or ""))
+		world:MouseClick(grid.listToggle)
+		local after = ns.GetGridState():find("list view", 1, true) ~= nil
+		assert(after == (before == (world.combat == true)), "the toggle switched the view " .. (world.combat and "in combat" or "not"))
+		-- Icons to list keeps the top entry exactly; list to icons starts at its icon row.
+		if after and not world.combat and not next(world.mouse) then
+			local first
+			for _, b in ipairs(grid.buttons) do if b:IsShown() then first = first or b.entry end end
+			assert(first == top, "the entry at the top moved from " .. tostring(top) .. " to " .. tostring(first))
+		end
+	end
 	-- Twice as likely as the others: it takes a few steps to get anything selected.
-	ops[#ops + 1] = ops[#ops]
+	ops[#ops + 1] = ops[#ops - 1]
 	for step = 1, steps do
 		local op = Pick(ops)
 		op()

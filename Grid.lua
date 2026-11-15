@@ -4,27 +4,32 @@
 -- the spells the character knows, and the items carried or worn. A tab for each, with its count,
 -- shows that section. A toy, mount or pet still in its gift wrap says NEW, and a click opens it
 -- instead of using it. A view (ns.RegisterView); its own redraws (search, filters, a tab, scrolling,
--- held-mouse retry, the mount ridden or the pet out changing, select mode and what's selected) skip
--- ns.Changed. In combat the buttons keep their entries until combat ends. Select mode (a Select
--- Mode checkbox at the left of the Filter row) adds many entries to a macro at once: a click selects
--- an entry the player owns instead of using it, a right click on a selected one opens the
+-- held-mouse retry, the mount ridden or the pet out changing, select mode and what's selected, list
+-- view) skip ns.Changed. In combat the buttons keep their entries until combat ends. Select mode (a
+-- Select Mode checkbox at the left of the Filter row) adds many entries to a macro at once: a click
+-- selects an entry the player owns instead of using it, a right click on a selected one opens the
 -- selection's menu (ns.OpenSelectionMenu) and on another its own menu. Select mode ends when the
 -- checkbox is unchecked, the tab changes, the grid hides or combat starts; the selection keeps only
--- what the tab shown lists and the player owns, so a search or filter drops the rest.
+-- what the tab shown lists and the player owns, so a search or filter drops the rest. List view (a
+-- round button in the window's title bar, switched out of combat) shows every tab as two columns of
+-- icon and name; it is how each session starts, and the entry at the top of the view stays in the
+-- top row when it changes.
 --   ns.GridSections(filters, text)   the sections listed, in order: { name ("toys", "mounts", "pets",
 --                                    "spells" or "items"), keys }; filters is section name -> its
 --                                    filters (GridFilters.lua), its defaults for one not given; for
 --                                    tests and BlizzardCheck.lua
 --   ns.GridRows(section, columns)    the grid's rows of a section's keys, { keys }; for tests
---   ns.GridView(rows, from)          the rows in view from `from` (kept between 1 and the highest
---                                    first row), each { index, row, offset }; then the first row
---                                    used and the highest first row; for tests
+--   ns.GridView(rows, from, layout)  the rows in view from `from` (kept between 1 and the highest
+--                                    first row) in a layout (ns.GridLayouts' rows and rowStep), each
+--                                    { index, row, offset }; then the first row used and the highest
+--                                    first row; for tests
+--   ns.GridLayouts()                 { icons, list }: the two layouts, for ns.GridView; for tests
 --   ns.GetGridFilters()              the grid's filters now, section name -> filters; for tests
 --   ns.GetGridPlace()                the tab shown (a section's name), the top row in view and the
 --                                    number of rows; nothing before the grid is made; for tests
 --   ns.GetGridState()                for /clicky debug: whether the grid is made, the tab shown,
---                                    where it is scrolled to, its search, the shown tab's filters
---                                    and, in select mode, how many are selected
+--                                    where it is scrolled to, its search, the shown tab's filters,
+--                                    the view (list or icons) and, in select mode, how many are selected
 
 local _, ns = ...
 
@@ -39,10 +44,25 @@ local _, ns = ...
 -- corners as the Toy Box's own buttons do (its first at 40, 53, Blizzard_ToyBox.xml:52).
 local VIEW_WIDTH, VIEW_HEIGHT = 570, 434
 local VIEW_X, VIEW_Y = 53, 60
-local COLUMNS, ROWS = 12, 8
 local ICON_SIZE = 42
-local COLUMN_STEP = ICON_SIZE + 6 -- from one entry to the next across
-local ROW_STEP = ICON_SIZE + 14 -- and down
+-- The two ways the grid lays out its buttons. columnStep and rowStep are from one entry to the next
+-- across and down. List view is the Macros panel's item rows (Panel.lua) with a larger icon: two
+-- columns of 279 with 12 between (2 * 279 + 12 = 570), a 28 icon. Its 13 rows are spread over the 434 as
+-- icon view's are, the first at the top and the last at the bottom, leaving between icons about what
+-- the star rises above one (as the Mount Journal's list does: its star rises 8 and its icons are 8
+-- apart, a 38 icon in a 46 row, Blizzard_MountCollection.xml:81-123, rows with no space between,
+-- Blizzard_MountCollection.lua:151-155).
+local ICONS = { name = "icons", columns = 12, rows = 8, width = ICON_SIZE, height = ICON_SIZE,
+	columnStep = ICON_SIZE + 6, rowStep = ICON_SIZE + 14 }
+local LIST = { name = "list", columns = 2, rows = 13, width = 279, height = 32, columnStep = 291,
+	rowStep = (VIEW_HEIGHT - 32) / 12 }
+local LIST_ICON_SIZE = 28
+local LIST_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight" -- the panel's row highlight
+-- The list toggle's pictures: what a click shows. No list or grid picture turned up in Blizzard's UI
+-- source; these are icons it uses elsewhere (Blizzard_Communities/CommunitiesFrame.xml:422, ClubFinder.xml:1298).
+local SHOW_NAMES_ICON = "Interface\\Icons\\inv_misc_scrollunrolled01"
+local SHOW_ICONS_ICON = "Interface\\Icons\\inv_misc_notepicture1c"
+local layout = LIST -- each session starts with the list: Clicky saves nothing
 local TITLE = "Clicky" -- the Collections window's, on the Toy Box tab
 -- The Toy Box's parts Clicky's grid takes the place of (Blizzard_ToyBox.xml).
 local TOY_BOX_PARTS = { "iconsFrame", "PagingFrame", "searchBox", "FilterDropdown" }
@@ -153,13 +173,17 @@ function ns.GridRows(section, columns)
 	return result
 end
 
+function ns.GridLayouts()
+	return { icons = ICONS, list = LIST }
+end
+
 -- Whole rows, so none is cut off.
-function ns.GridView(allRows, from)
-	local highest = math.max(1, #allRows - ROWS + 1)
+function ns.GridView(allRows, from, shape)
+	local highest = math.max(1, #allRows - shape.rows + 1)
 	from = math.max(1, math.min(from, highest))
 	local view = {}
-	for i = from, math.min(#allRows, from + ROWS - 1) do
-		view[#view + 1] = { index = i, row = allRows[i], offset = (i - from) * ROW_STEP }
+	for i = from, math.min(#allRows, from + shape.rows - 1) do
+		view[#view + 1] = { index = i, row = allRows[i], offset = (i - from) * shape.rowStep }
 	end
 	return view, from, highest
 end
@@ -212,7 +236,8 @@ function ns.GetGridState()
 	for _ in pairs(selected) do
 		count = count + 1
 	end
-	return ("made, showing %s, top row %d of %d (%s), %ssearch %q%s%s%s"):format(name, first, #rows, Counts(),
+	return ("made, %s view, showing %s, top row %d of %d (%s), %ssearch %q%s%s%s"):format(layout.name, name,
+		first, #rows, Counts(),
 		shown and (ns.DescribeGridFilters(shown) .. ", ") or "",
 		grid.search:GetText(), selecting and (", select mode, %d selected"):format(count) or "",
 		InCombatLockdown() and ", in combat: redrawing waits for it to end" or "",
@@ -255,20 +280,91 @@ local function UpdateSelectButtons()
 	grid.selectAllButton:SetText(next(selected) and "Deselect All" or "Select All")
 end
 
+-- A button laid out for the grid's layout: icons, or list rows of icon and name with the marks on the
+-- icon. Out of combat only: the button is a protected frame.
+local function ApplyLayout(button)
+	local list = layout == LIST
+	button:SetSize(layout.width, layout.height)
+	button.icon:ClearAllPoints()
+	button.active:ClearAllPoints()
+	button.selected:ClearAllPoints()
+	button.star:ClearAllPoints()
+	button.check:ClearAllPoints()
+	button.new:ClearAllPoints()
+	button.cooldown:ClearAllPoints()
+	if list then
+		button.icon:SetSize(LIST_ICON_SIZE, LIST_ICON_SIZE)
+		button.icon:SetPoint("LEFT", 2, 0)
+		button.active:SetAllPoints(button.icon)
+		button.selected:SetTexture(LIST_HIGHLIGHT)
+		button.selected:SetAllPoints()
+		button:SetHighlightTexture(LIST_HIGHLIGHT, "ADD")
+		-- The check is icon view's scaled with the icon (LIST_ICON_SIZE / ICON_SIZE): its 18 and 4, -4. The
+		-- star is sized to the icon as the Mount Journal's list sizes its own: 25 wide and 8 out on a 38
+		-- icon (Blizzard_MountCollection.xml:87-124; PetJournal-FavoritesIcon is 25 x 25 in
+		-- UiTextureAtlasMember), keeping icon view's art and its 31 x 33 shape (UiTextureAtlasMember).
+		-- Icon view's star, scaled, rose into the icon above (seen in play).
+		local scale = LIST_ICON_SIZE / ICON_SIZE
+		local starWidth = LIST_ICON_SIZE * 25 / 38
+		local starOut = LIST_ICON_SIZE * 8 / 38
+		button.star:SetAtlas("collections-icon-favorites", false)
+		button.star:SetSize(starWidth, starWidth * 33 / 31)
+		button.star:SetPoint("TOPLEFT", button.icon, "TOPLEFT", -starOut, starOut)
+		button.check:SetSize(18 * scale, 18 * scale)
+		button.check:SetPoint("BOTTOMRIGHT", button.icon, "BOTTOMRIGHT", 4 * scale, -4 * scale)
+		button.new:SetFontObject("GameFontHighlight")
+		button.new:SetPoint("RIGHT", -4, 0)
+	else
+		button.icon:SetAllPoints()
+		button.active:SetAllPoints()
+		-- The icon picker's mark on the icon chosen (Blizzard_SelectorUI.xml:16).
+		button.selected:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+		button.selected:SetAllPoints()
+		button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+		-- The Toy Box's favorite star, where it has it (Blizzard_CollectionTemplates.xml:116-119).
+		button.star:SetAtlas("collections-icon-favorites", true)
+		button.star:SetPoint("TOPLEFT", -12, 13)
+		button.check:SetSize(18, 18)
+		button.check:SetPoint("BOTTOMRIGHT", 4, -4)
+		button.new:SetFontObject("GameFontHighlight")
+		button.new:SetPoint("TOP", 0, -2)
+	end
+	button.cooldown:SetAllPoints(button.icon)
+	button.name:SetShown(list)
+end
+
+-- The name on a list row, greyed for what the player doesn't have, as in the panel (Panel.lua), and
+-- clear of NEW at the row's end.
+local function ShowName(button, key, owned, wrapped)
+	button.name:SetFontObject(owned and "GameFontNormal" or "GameFontDisable")
+	button.name:ClearAllPoints()
+	button.name:SetPoint("LEFT", button.icon, "RIGHT", 8, 0)
+	if wrapped then
+		button.name:SetPoint("RIGHT", button.new, "LEFT", -4, 0)
+	else
+		button.name:SetPoint("RIGHT", -4, 0)
+	end
+	button.name:SetText(ns.EntryName(key))
+end
+
 -- Out of combat only (its callers check).
 local function ShowFrom(from)
 	local view
-	view, first, maxFirst = ns.GridView(rows, from)
+	view, first, maxFirst = ns.GridView(rows, from, layout)
 	local shown = 0
 	for _, entry in ipairs(view) do
 		for column, key in ipairs(entry.row.keys) do
 			shown = shown + 1
 			local button = grid.buttons[shown]
 			button:ClearAllPoints()
-			button:SetPoint("TOPLEFT", grid.board, "TOPLEFT", (column - 1) * COLUMN_STEP, -entry.offset)
+			button:SetPoint("TOPLEFT", grid.board, "TOPLEFT", (column - 1) * layout.columnStep, -entry.offset)
 			ns.SetEntryButton(button, key, GridClick(key, "LeftButton", false, false, selecting) ~= "use")
 			ShowSelected(button)
-			button.icon:SetAlpha(ns.IsEntryOwned(key) and 1 or 0.5)
+			local owned = ns.IsEntryOwned(key)
+			button.icon:SetAlpha(owned and 1 or 0.5)
+			if layout == LIST then
+				ShowName(button, key, owned, ns.IsEntryWrapped(key))
+			end
 			button.check:SetShown(inMacro[key] == true)
 			button.star:SetShown(ns.IsEntryFavorite(key))
 			-- COLLECTIONS_FANFARE_ICON is Blizzard_Collections.lua's, loaded before the grid is made.
@@ -346,7 +442,7 @@ function Refresh()
 	end
 	-- The counts change the labels, so the tabs are fitted after every resize (FitTabs).
 	FitTabs(grid)
-	rows = ns.GridRows(sections[shown], COLUMNS)
+	rows = ns.GridRows(sections[shown], layout.columns)
 	listedKeys = sections[shown].keys
 	if selecting then
 		-- A search or filter hides entries, and an item used up or a toy unlearned can't be selected: they
@@ -518,6 +614,81 @@ local function SelectedKeys()
 end
 
 ------------------------------------------------------------------------------------------
+-- List view: the grid as rows of icon and name, on every tab, for the session. Switched only out of
+-- combat, when the grid's buttons can be laid out again (see Buttons); the entry at the top of the
+-- view stays in the top row.
+
+-- inCombat is given, not read from InCombatLockdown: PLAYER_REGEN_DISABLED is handled while addon code
+-- can still do what combat forbids (CLAUDE.md, WoW constraints), before the lockdown begins.
+local function UpdateListToggle(inCombat)
+	local toggle = grid.listToggle
+	toggle.icon:SetTexture(layout == LIST and SHOW_ICONS_ICON or SHOW_NAMES_ICON)
+	toggle.icon:SetDesaturated(inCombat)
+end
+
+local function SetListView(on)
+	local new = on and LIST or ICONS
+	if new == layout or InCombatLockdown() then
+		return
+	end
+	local topEntry = (first - 1) * layout.columns + 1
+	layout = new
+	first = math.floor((topEntry - 1) / layout.columns) + 1
+	ns.Trace("[grid] %s view", layout.name)
+	for _, button in ipairs(grid.buttons) do
+		ApplyLayout(button)
+	end
+	UpdateListToggle(false)
+	Refresh()
+end
+
+-- Where the Pet Journal and Appearances put their help button, in the window's title bar, in that
+-- button's ring (MainHelpPlateButton, Blizzard_HelpPlate.xml:236-290; Blizzard_Wardrobe.xml:188-190).
+-- Its picture shows what a click does, as the panel arrow's (Panel.lua).
+local function CreateListToggle(frame)
+	local toggle = CreateFrame("Button", "ClickyListToggle", frame)
+	toggle:SetSize(64, 64)
+	toggle:SetHitRectInsets(20, 20, 20, 20)
+	toggle:SetFrameLevel(510)
+	toggle:SetPoint("TOPLEFT", CollectionsJournal, "TOPLEFT", 43, 19)
+	toggle.icon = toggle:CreateTexture(nil, "BACKGROUND")
+	toggle.icon:SetSize(24, 24)
+	toggle.icon:SetPoint("CENTER")
+	local mask = toggle:CreateMaskTexture()
+	mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE",
+		"CLAMPTOBLACKADDITIVE")
+	mask:SetAllPoints(toggle.icon)
+	toggle.icon:AddMaskTexture(mask)
+	local ring = toggle:CreateTexture(nil, "BORDER")
+	ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	ring:SetSize(64, 64)
+	ring:SetPoint("CENTER", 12, -13)
+	toggle:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
+	local highlight = toggle:GetHighlightTexture()
+	highlight:ClearAllPoints()
+	highlight:SetSize(46, 46)
+	highlight:SetPoint("CENTER", -1, 1)
+	toggle:SetScript("OnClick", function(self)
+		if InCombatLockdown() then
+			ns.Trace("[grid] list toggle: not in combat")
+			return
+		end
+		SetListView(layout ~= LIST)
+		self:GetScript("OnEnter")(self)
+	end)
+	toggle:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(layout == LIST and "Show icons" or "Show names")
+		if InCombatLockdown() then
+			GameTooltip:AddLine("Can't switch in combat.", RED_FONT_COLOR:GetRGB())
+		end
+		GameTooltip:Show()
+	end)
+	toggle:SetScript("OnLeave", GameTooltip_Hide)
+	return toggle
+end
+
+------------------------------------------------------------------------------------------
 -- The filter menu of the tab shown: the Toy Box's, the Mount Journal's or the Pet Journal's
 -- (GridFilters.lua).
 
@@ -603,26 +774,23 @@ local function CreateButton(board)
 	local marks = CreateFrame("Frame", nil, button)
 	marks:SetAllPoints()
 	marks:SetFrameLevel(button.cooldown:GetFrameLevel() + 1)
-	-- The icon picker's mark on the icon chosen (Blizzard_SelectorUI.xml:16).
+	-- The marks; ApplyLayout sizes and places them, and the selected mark's texture, for the view.
 	button.selected = marks:CreateTexture(nil, "OVERLAY")
-	button.selected:SetTexture("Interface\\Buttons\\CheckButtonHilight")
 	button.selected:SetBlendMode("ADD")
-	button.selected:SetAllPoints()
 	button.selected:Hide()
 	button.check = marks:CreateTexture(nil, "OVERLAY")
-	button.check:SetSize(18, 18)
-	button.check:SetPoint("BOTTOMRIGHT", 4, -4)
 	button.check:SetTexture(CHECK)
-	-- The Toy Box's favorite star, where it has it (Blizzard_CollectionTemplates.xml:116-119).
 	button.star = marks:CreateTexture(nil, "OVERLAY")
-	button.star:SetAtlas("collections-icon-favorites", true)
-	button.star:SetPoint("TOPLEFT", -12, 13)
 	button.star:Hide()
 	-- The Toy Box's label (Blizzard_CollectionTemplates.xml).
 	button.new = marks:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	button.new:SetPoint("TOP", 0, -2)
 	button.new:SetText(NEW_CAPS)
 	button.new:SetShadowOffset(1, -1)
+	-- List view's name (ShowName).
+	button.name = marks:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	button.name:SetJustifyH("LEFT")
+	button.name:SetWordWrap(false)
+	ApplyLayout(button)
 	return button
 end
 
@@ -677,7 +845,7 @@ local function CreateGrid()
 	board:SetPoint("TOPLEFT", frame, "TOPLEFT", VIEW_X, -VIEW_Y)
 	board:SetSize(VIEW_WIDTH, VIEW_HEIGHT)
 	frame.buttons = {}
-	for i = 1, ROWS * COLUMNS do
+	for i = 1, ICONS.rows * ICONS.columns do -- more than list view uses
 		frame.buttons[i] = CreateButton(board)
 		ns.EmptyEntryButton(frame.buttons[i])
 	end
@@ -745,11 +913,13 @@ local function CreateGrid()
 	frame.selectAllButton:SetPoint("LEFT", label, "RIGHT", 8, 0)
 	frame.selectAllButton:SetScript("OnClick", SelectAll)
 	frame.selectAllButton:Hide()
+	frame.listToggle = CreateListToggle(frame)
 	frame:HookScript("OnHide", function()
 		SetSelecting(false)
 	end)
 	frame:SetScript("OnShow", Refresh)
 	grid = frame
+	UpdateListToggle(false)
 	-- Drawn now, not only when shown: the Toy Box tab can first be shown in combat, when a redraw waits.
 	Refresh()
 	-- Hidden once: nothing in Blizzard's UI source shows these again.
@@ -794,6 +964,7 @@ ns.RegisterEvent("PLAYER_REGEN_DISABLED", function()
 	if grid then
 		grid.selectButton:Disable()
 		SetSelecting(false)
+		UpdateListToggle(true)
 		grid.scrollBar:SetScrollAllowed(false)
 		grid.scrollBar:UnregisterUpdate()
 		ns.Trace("[grid] scrolling off for combat")
@@ -805,6 +976,7 @@ ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
 		CreateGridWhenAllowed()
 	elseif grid then
 		grid.selectButton:Enable()
+		UpdateListToggle(false)
 		grid.scrollBar:SetScrollAllowed(true)
 		ns.Trace("[grid] scrolling on")
 		-- What combat held back (a hidden grid redraws on OnShow).

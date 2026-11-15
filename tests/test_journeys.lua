@@ -3291,10 +3291,13 @@ describe("journeys", function()
 
 		-- A world with the Collections window loaded and the Toy Box open: with count toys the
 		-- player owns (ManyToys), or the toys given.
-		local function GridWorld(toys)
+		-- The grid opens in list view; most tests here are of icon view, so it is switched to unless
+		-- inList is true.
+		local function GridWorld(toys, inList)
 			local world = World({ toys = type(toys) == "number" and ManyToys(toys) or toys })
 			world:LoadCollections()
 			world:OpenToyBox()
+			if not inList then world:MouseClick(world.env.ClickyListToggle) end
 			return world
 		end
 
@@ -3371,8 +3374,8 @@ describe("journeys", function()
 			for _, button in ipairs(grid.buttons) do
 				ok(button:IsProtected(), "a secure button")
 			end
-			ok(ns.GetGridState():find("made, showing toys, top row 1 of 17", 1, true), "drawn when made, shown or not: " .. ns.GetGridState())
-			eq(#Shown(world), 96, "the first screen")
+			ok(ns.GetGridState():find("made, list view, showing toys, top row 1 of 100", 1, true), "drawn when made, shown or not: " .. ns.GetGridState())
+			eq(#Shown(world), 26, "the first screen of the list: 13 rows of two")
 			ok(not grid:IsVisible(), "though the Toy Box isn't open")
 			eq(world.env.ToyBox.mouseWheel, false, "the Toy Box's own wheel is off, so it can't turn its hidden pages")
 			eq(world.env.ClickyGridFilter.resizeToText, false, "the filter button keeps its width")
@@ -3381,6 +3384,9 @@ describe("journeys", function()
 			end
 			ok(not grid.BGCornerTopLeft:IsShown() and not grid.BGCornerTopRight:IsShown(), "the top corners, under the tabs")
 			world:OpenToyBox()
+			world:MouseClick(world.env.ClickyListToggle)
+			ok(ns.GetGridState():find("made, icons view, showing toys, top row 1 of 17", 1, true), ns.GetGridState())
+			eq(#Shown(world), 96, "the first screen of icons")
 			eq(bar:GetVisibleExtentPercentage(), 1 / 10, "the thumb is the share of the 10 first rows it can scroll to")
 			eq(bar:GetPanExtentPercentage(), 3 / 9, "a wheel step goes three rows")
 			list(world:TakeErrors(), {})
@@ -3410,12 +3416,14 @@ describe("journeys", function()
 			list(world:TakeErrors(), {})
 		end)
 
-		it("the rows in view: eight rows from the top row, clamped", function()
-			local ns = World().ns
+		it("the rows in view: eight rows from the top row, clamped (13 in list view)", function()
+			local world = GridWorld(20)
+			local ns = world.ns
 			local rows = {}
 			for i = 1, 14 do rows[i] = { keys = { i } } end
+			local layouts = ns.GridLayouts()
 			local function Offsets(from)
-				local view, used, highest = ns.GridView(rows, from)
+				local view, used, highest = ns.GridView(rows, from, layouts.icons)
 				local out = {}
 				for i, entry in ipairs(view) do out[i] = entry.index .. "@" .. entry.offset end
 				return out, used, highest
@@ -3436,6 +3444,17 @@ describe("journeys", function()
 			rows = {}
 			list(Offsets(1), {}, "no rows")
 			eq(select(3, Offsets(1)), 1)
+			-- List view: 13 rows spread over the same 434, the first at the top and the last at the bottom.
+			world:MouseClick(world.env.ClickyListToggle)
+			rows = {}
+			for i = 1, 20 do rows[i] = { keys = { i } } end
+			local view
+			view, used, highest = ns.GridView(rows, 99, layouts.list)
+			eq(#view, 13)
+			eq(used, 8)
+			eq(highest, 8, "rows 8 to 20")
+			eq(view[1].offset, 0)
+			eq(view[13].offset + 32, 434, "the last row ends at the bottom of the view")
 		end)
 
 		it("a toy button's place, whether its plain left click is secure, and an emptied button", function()
@@ -4089,6 +4108,118 @@ describe("journeys", function()
 		end)
 
 		-- List view (Grid.lua): the grid as rows of icon and name; the session starts in it.
+		describe("15. The grid as a list", function()
+			local function Toggle(world) world:MouseClick(world.env.ClickyListToggle) end
+
+			-- Each shown button's entry, in order.
+			local function Entries(world)
+				local entries = {}
+				for i, button in ipairs(Shown(world)) do entries[i] = button.entry end
+				return entries
+			end
+
+			local function IsList(world) return world.ns.GetGridState():find("list view", 1, true) ~= nil end
+
+			it("opens as a list: two entries to a row, 13 rows in view, each button showing its name; the toggle shows icons and back", function()
+				local world = GridWorld(50, true)
+				local ns = world.ns
+				ok(IsList(world), ns.GetGridState())
+				eq(#Shown(world), 26)
+				local board = world.env.ClickyGridBoard
+				for i, button in ipairs(Shown(world)) do
+					ok(button.name:IsShown(), "the name shows")
+					eq(button.name.text, ns.EntryName(button.entry))
+					local point, relative, _, x, y = button:GetPoint()
+					list({ point, relative, x }, { "TOPLEFT", board, (i - 1) % 2 * 291 })
+					eq(y, -math.floor((i - 1) / 2) * (434 - 32) / 12, "13 rows spread over the view")
+				end
+				eq(world.env.ClickyListToggle.icon.texture, "Interface\\Icons\\inv_misc_notepicture1c", "it offers icons")
+				eq(world.env.ClickyListToggle.icon.desaturated, false)
+				Toggle(world)
+				ok(not IsList(world))
+				eq(#Shown(world), 50 + 0, "icons: all fit in view")
+				for _, button in ipairs(Shown(world)) do ok(not button.name:IsShown(), "no name in icon view") end
+				eq(world.env.ClickyListToggle.icon.texture, "Interface\\Icons\\inv_misc_scrollunrolled01", "it offers names")
+				Toggle(world)
+				ok(IsList(world))
+				eq(Shown(world)[1].name.text, ns.EntryName(Shown(world)[1].entry))
+				list(world:TakeErrors(), {})
+			end)
+
+			it("every tab lists, and the view holds across tabs, closing the window and combat", function()
+				local world = GridWorld(50, true)
+				local tab = world.env.ClickyGrid.Tabs[4]
+				tab.scripts.OnClick(tab, "LeftButton", false)
+				ok(IsList(world), "still a list on another tab")
+				world:CloseToyBox()
+				world:OpenToyBox()
+				ok(IsList(world), "and after the window closed")
+				world:EnterCombat()
+				world:LeaveCombat()
+				ok(IsList(world), "and after combat")
+				list(world:TakeErrors(), {})
+			end)
+
+			it("switching keeps the entry at the top of the view, both ways", function()
+				local world = GridWorld(300, true)
+				Toggle(world) -- icons
+				Wheel(world, -1, 4)
+				ok(TopRow(world) > 1, "scrolled down in icons")
+				local top = Entries(world)[1]
+				Toggle(world)
+				ok(IsList(world))
+				eq(Entries(world)[1], top, "the same entry at the top of the list")
+				ok(TopRow(world) > 1)
+				Wheel(world, -1, 2)
+				Toggle(world)
+				local row = Entries(world)
+				ok(#row > 0 and TopRow(world) >= 1, "icons again")
+				Toggle(world)
+				Toggle(world)
+				eq(Entries(world)[1], row[1], "icons to list to icons: the same entry")
+				list(world:TakeErrors(), {})
+			end)
+
+			it("the toggle does nothing in combat, and works again when combat ends", function()
+				local world = GridWorld(300, true)
+				local before = Snapshot(world)
+				world:EnterCombat()
+				world:MouseClick(world.env.ClickyListToggle)
+				ok(IsList(world), "still a list")
+				list(Snapshot(world), before, "nothing moved")
+				eq(world.env.ClickyListToggle.icon.desaturated, true, "the picture is greyed")
+				world.env.ClickyListToggle.scripts.OnEnter(world.env.ClickyListToggle)
+				eq(world.tooltip.lines[1], "Can't switch in combat.")
+				world:LeaveCombat()
+				eq(world.env.ClickyListToggle.icon.desaturated, false)
+				Toggle(world)
+				ok(not IsList(world), "after combat it switches")
+				world:EnterCombat()
+				Toggle(world)
+				ok(not IsList(world), "and in combat it stays")
+				list(world:TakeErrors(), {})
+			end)
+
+			it("in list view a click uses the toy, a right click opens its menu, and in select mode a click selects, as in icon view", function()
+				local world = GridWorld(20, true)
+				ok(IsList(world))
+				ClickAll(world, "list view")
+				local menus = {}
+				world.ns.OpenEntryMenu = function(_, key) menus[#menus + 1] = key end
+				local button = ButtonFor(world, 1002)
+				world:MouseClick(button, "RightButton")
+				list(menus, { 1002 })
+				world:MouseClick(world.env.ClickySelect)
+				world.used = {}
+				world:MouseClick(button)
+				list(world.used, {}, "selecting: a click uses nothing")
+				ok(button.selected:IsShown(), "and highlights the row")
+				world:MouseClick(button)
+				ok(not button.selected:IsShown(), "a second click unselects")
+				list(world:TakeErrors(), {})
+			end)
+		end)
+
 		-- Select mode (Grid.lua): many entries into a macro at once. The journeys: 4 (the macro
 		-- menu's checkboxes), 15 (the grid).
 		describe("19. Add many at once", function()
@@ -4637,9 +4768,13 @@ describe("journeys", function()
 				{ id = 604, name = "Gone Ring", icon = 6040, count = 0 },
 				{ id = 605, name = "Cloak of Shadows", icon = 6050, equippable = true },
 			}
+			local inList = options.list
+			options.list = nil
 			local world = World(options)
 			world:LoadCollections()
 			world:OpenToyBox()
+			-- The grid opens in list view; these tests are of icon view unless options.list is set.
+			if not inList then world:MouseClick(world.env.ClickyListToggle) end
 			return world
 		end
 

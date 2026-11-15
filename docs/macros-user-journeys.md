@@ -78,6 +78,8 @@ Product decisions, so a change doesn't quietly undo one. Reviews check the code 
 - 2026-11-14: Adding many at once is a Select Mode checkbox in the grid: a mode the player can see,
   not a menu entry or a modifier key. A right-click on a selected one acts on all of them; on any
   other, on it alone. Select Mode belongs to its tab: another tab ends it.
+- 2026-11-14: The grid lists names by default; icons are a toggle in the Collections window's title
+  bar.
 
 A Clicky macro is an ordinary general macro (in /macro) whose items are written into it, so it
 follows the player to any computer they play on, like the rest of their macros. Every macro follows
@@ -306,12 +308,21 @@ same message as a left click (journey 2).
    character knows that Clicky has (the spellbook's flyouts and the Professions book included), the
    Items tab the items in
    the bags or worn that it has, each by name. A check mark shows an entry is in one of the
-   player's Clicky macros; what the built-in macros hold has its star instead.
-2. Hover over a toy for its name. Click it to use it (a mount is summoned, a pet summoned, a spell
-   cast, an item used; an item that can be worn and isn't is worn). Drag it to an action bar for a
-   button of its own, or shift-click it to link it in chat. Right-click one the player owns for its
-   menu (journey 4), which on a toy, a mount or a pet stars it or takes its star away, as the Toy
-   Box and the journals do. The game finds a mount to star or drag by its place in the Mount
+   player's Clicky macros; what the built-in macros hold has its star instead. Each tab is a list
+   in two columns, 26 at a time: each row an entry's icon and name, with the star and the check
+   mark on the icon's corners and NEW at the row's end.
+   The round button at the top left of the window, where the Pet Journal and Appearances have
+   their help button, shows the entries as icons instead, and again as the list; its tooltip says
+   **Show icons** or **Show names**. In a fight it is greyed, says "Can't switch in combat." and
+   does nothing. The choice holds across tabs, closing the window and fights, and each session
+   starts with the list (Clicky saves nothing). The entry at the top of the view stays in the top
+   row. A click, a right-click, a drag and Select Mode work the same either way; in the list a
+   selected row stays highlighted.
+2. Hover over a toy for its tooltip. Click it to use it (a mount is summoned, a pet summoned, a
+   spell cast, an item used; an item that can be worn and isn't is worn). Drag it to an action bar
+   for a button of its own, or shift-click it to link it in chat. Right-click one the player owns
+   for its menu (journey 4), which on a toy, a mount or a pet stars it or takes its star away, as
+   the Toy Box and the journals do. The game finds a mount to star or drag by its place in the Mount
    Journal's list, so a mount the Mount Journal's filters hide can't be starred or dragged from
    Clicky's grid; it can still be clicked and put in macros.
 3. Scroll with the mouse wheel or the scroll bar. The grid scrolls in whole rows; a wheel notch
@@ -433,5 +444,3 @@ and clears the selection. Select Mode can't be checked in a fight.
 - Searchable metadata: facts from the game's data that names and tooltips don't say (an instant
   cast, a transform) as words the search finds, and a search that matches each word on its own
   ("instant transform").
-- A text-mode toggle: the grid as a list of names instead of icons, as the Appearances tab lists
-  its sets.
