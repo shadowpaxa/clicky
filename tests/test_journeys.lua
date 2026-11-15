@@ -4155,6 +4155,53 @@ describe("journeys", function()
 				list(world:TakeErrors(), {})
 			end)
 
+			it("the star and the check mark keep their proportion to the icon, in both views", function()
+				local world = GridWorld(10, true)
+				-- The icon's size: icon view's fills its button.
+				local function IconSize(button)
+					local _, to = button.icon:GetPoint(2)
+					return to and to.width or button.icon.width
+				end
+				-- A mark's size and offset as fractions of its icon, and where it's anchored.
+				local function Mark(button, mark)
+					local size = IconSize(button)
+					local point, relative, relativePoint, x, y = mark:GetPoint()
+					ok(relative == button.icon, "on the icon")
+					return { mark.width / size, mark.height / size, point, relativePoint, x / size, y / size }
+				end
+				local function Near(actual, expected, what)
+					for i, v in ipairs(expected) do
+						if type(v) == "number" then
+							ok(math.abs(actual[i] - v) < 1e-9, ("%s [%d]: %s, not %s"):format(what, i, actual[i], v))
+						else
+							eq(actual[i], v, what)
+						end
+					end
+				end
+				-- The list's star is the Mount Journal's list's: 25 wide and 8 out on a 38 icon, in the star's
+				-- 31 x 33 shape; the check is as wide as the star. Icon view's are the Toy Box's star and an 18
+				-- check on a 42 icon. Each check sits 4 of its 18 past the icon's corner.
+				local star, check = 25 / 38, 25 / 38
+				local views = {
+					list = {
+						star = { star, star * 33 / 31, "TOPLEFT", "TOPLEFT", -8 / 38, 8 / 38 },
+						check = { check, check, "BOTTOMRIGHT", "BOTTOMRIGHT", check * 4 / 18, -check * 4 / 18 },
+					},
+					icons = {
+						star = { 31 / 42, 33 / 42, "TOPLEFT", "TOPLEFT", -12 / 42, 13 / 42 },
+						check = { 18 / 42, 18 / 42, "BOTTOMRIGHT", "BOTTOMRIGHT", 4 / 42, -4 / 42 },
+					},
+				}
+				for _, view in ipairs({ "list", "icons" }) do
+					local button = ButtonFor(world, 1007) -- a favorite
+					ok(button.star:IsShown(), "the favorite has its star")
+					Near(Mark(button, button.star), views[view].star, view .. " star")
+					Near(Mark(button, button.check), views[view].check, view .. " check")
+					Toggle(world)
+				end
+				list(world:TakeErrors(), {})
+			end)
+
 			it("every tab lists, and the view holds across tabs, closing the window and combat", function()
 				local world = GridWorld(50, true)
 				local tab = world.env.ClickyGrid.Tabs[4]

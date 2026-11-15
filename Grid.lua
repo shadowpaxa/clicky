@@ -276,6 +276,9 @@ end
 -- icon. Out of combat only: the button is a protected frame.
 local function ApplyLayout(button)
 	local list = layout == LIST
+	-- The marks are worked out from the icon's size, so they keep their proportion to it.
+	local size = list and LIST_ICON_SIZE or ICON_SIZE
+	local checkSize
 	button:SetSize(layout.width, layout.height)
 	button.icon:ClearAllPoints()
 	button.active:ClearAllPoints()
@@ -291,19 +294,16 @@ local function ApplyLayout(button)
 		button.selected:SetTexture(LIST_HIGHLIGHT)
 		button.selected:SetAllPoints()
 		button:SetHighlightTexture(LIST_HIGHLIGHT, "ADD")
-		-- The check is icon view's scaled with the icon (LIST_ICON_SIZE / ICON_SIZE): its 18 and 4, -4. The
-		-- star is sized to the icon as the Mount Journal's list sizes its own: 25 wide and 8 out on a 38
+		-- The star is sized to the icon as the Mount Journal's list sizes its own: 25 wide and 8 out on a 38
 		-- icon (Blizzard_MountCollection.xml:87-124; PetJournal-FavoritesIcon is 25 x 25 in
 		-- UiTextureAtlasMember), keeping icon view's art and its 31 x 33 shape (UiTextureAtlasMember).
-		-- Icon view's star, scaled, rose into the icon above (seen in play).
-		local scale = LIST_ICON_SIZE / ICON_SIZE
-		local starWidth = LIST_ICON_SIZE * 25 / 38
-		local starOut = LIST_ICON_SIZE * 8 / 38
-		button.star:SetAtlas("collections-icon-favorites", false)
+		-- Icon view's star, scaled, rose into the icon above (seen in play). The check is as wide as the
+		-- star.
+		local starWidth = size * 25 / 38
+		local starOut = size * 8 / 38
 		button.star:SetSize(starWidth, starWidth * 33 / 31)
 		button.star:SetPoint("TOPLEFT", button.icon, "TOPLEFT", -starOut, starOut)
-		button.check:SetSize(18 * scale, 18 * scale)
-		button.check:SetPoint("BOTTOMRIGHT", button.icon, "BOTTOMRIGHT", 4 * scale, -4 * scale)
+		checkSize = starWidth
 		button.new:SetFontObject("GameFontHighlight")
 		button.new:SetPoint("RIGHT", -4, 0)
 	else
@@ -313,14 +313,18 @@ local function ApplyLayout(button)
 		button.selected:SetTexture("Interface\\Buttons\\CheckButtonHilight")
 		button.selected:SetAllPoints()
 		button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-		-- The Toy Box's favorite star, where it has it (Blizzard_CollectionTemplates.xml:116-119).
-		button.star:SetAtlas("collections-icon-favorites", true)
-		button.star:SetPoint("TOPLEFT", -12, 13)
-		button.check:SetSize(18, 18)
-		button.check:SetPoint("BOTTOMRIGHT", 4, -4)
+		-- The Toy Box's favorite star, where it has it and at its atlas's size, on a 42 icon
+		-- (Blizzard_CollectionTemplates.xml:116-119, UiTextureAtlasMember).
+		button.star:SetSize(size * 31 / 42, size * 33 / 42)
+		button.star:SetPoint("TOPLEFT", button.icon, "TOPLEFT", -size * 12 / 42, size * 13 / 42)
+		checkSize = size * 18 / 42
 		button.new:SetFontObject("GameFontHighlight")
 		button.new:SetPoint("TOP", 0, -2)
 	end
+	-- 4 of its 18 past the icon's corner.
+	local checkOut = checkSize * 4 / 18
+	button.check:SetSize(checkSize, checkSize)
+	button.check:SetPoint("BOTTOMRIGHT", button.icon, "BOTTOMRIGHT", checkOut, -checkOut)
 	button.cooldown:SetAllPoints(button.icon)
 	button.name:SetShown(list)
 end
@@ -773,6 +777,7 @@ local function CreateButton(board)
 	button.check = marks:CreateTexture(nil, "OVERLAY")
 	button.check:SetTexture(CHECK)
 	button.star = marks:CreateTexture(nil, "OVERLAY")
+	button.star:SetAtlas("collections-icon-favorites", false)
 	button.star:Hide()
 	-- The Toy Box's label (Blizzard_CollectionTemplates.xml).
 	button.new = marks:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
