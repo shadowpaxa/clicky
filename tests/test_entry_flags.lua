@@ -154,7 +154,7 @@ describe("EntryFlags.lua writer", function()
 		assert.is_nil(SpellFlags(function(fx) fx:misc(5000, { CastingTimeIndex = 1 }) end), "a cast time")
 		assert.is_nil(SpellFlags(function(fx) fx:misc(5000, { CastingTimeIndex = 77 }) end), "no such row")
 		assert.is_nil(SpellFlags(function(fx) fx:misc(5000, { CastingTimeIndex = 2, Attributes_1 = 0x4 }) end),
-			"channelled: it stops when you move")
+			"channelled")
 		assert.is_nil(SpellFlags(function(fx) fx:misc(5000, { CastingTimeIndex = 2, Attributes_1 = 0x40 }) end),
 			"self-channelled")
 		assert.equals("I", SpellFlags(function(fx) fx:misc(5000, { CastingTimeIndex = 2, Attributes_1 = 0x8 + 0x400 }) end),

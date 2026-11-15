@@ -14,20 +14,14 @@
 -- explicitly, so the toys' places don't move. A computer with an older or newer Clicky gets a
 -- shorter or longer toyList.
 --
--- Only game state is stubbed: toys, spells, items, mounts, pets, macros, action bars running /click
--- lines (with macro conditionals and the mouse button), secure buttons and their modified
--- attributes, secure snippets in a restricted-like environment, modifier keys, auto-hiding frames,
--- timers, combat lockdown and events, each following Blizzard's documentation or UI source (cited
--- where it matters), and the Blizzard frames and widgets Clicky relies on (the Toy Box's frames, a
--- scroll bar and list, a filter menu, tooltips, cooldown frames, the context menu's entries), as
--- far as Clicky uses them, each citing Blizzard's source. The mouse reaches a button as WoW sends
+-- Only game state and the Blizzard frames and widgets Clicky relies on are stubbed, as far as Clicky
+-- uses them, each following Blizzard's documentation or UI source (cited where it matters). The mouse reaches a button as WoW sends
 -- it: the clicks it registered for, the wheel and drags only if enabled (World:HoldMouse,
 -- World:MouseWheel, World:Drag). UI behavior is shown by tests, or relies only on behavior
 -- Blizzard's source shows. A context menu is kept as its generator builds it (world.menu) and a
 -- dialog as StaticPopup_Show sets it up (world.dialog); what Blizzard draws for them isn't here.
 --
--- A test changes the game with World:AddToy, AddSpell (on a skill line, in a flyout or a
--- profession's), AddItem (in a bag or worn), AddMount, AddPet and LearnPet, and with the options
+-- A test changes the game with the World:Add* methods and LearnPet, and with the options
 -- below (toyList and toyHidden for Clicky's list); it answers the menu with World:ChooseMenuEntry
 -- and a dialog with World:TypeInDialog, PressEnterInDialog and ClickDialogButton; to see which menu
 -- opens, it can replace ns.OpenEntryMenu.
@@ -2176,7 +2170,7 @@ function World:BuildEnv()
 		end,
 	}
 
-	-- Keys and clicks. The three keys SecureButton_GetModifierPrefix reads (SecureTemplates.lua:70-90).
+	-- Keys and clicks. The keys SecureButton_GetModifierPrefix reads (SecureTemplates.lua:70-90).
 	env.IsShiftKeyDown = function() return world.keys.shift or false end
 	env.IsControlKeyDown = function() return world.keys.ctrl or false end
 	env.IsAltKeyDown = function() return world.keys.alt or false end
@@ -2288,7 +2282,7 @@ function World:BuildEnv()
 	env.PanelTemplates_GetSelectedTab = function(frame) return frame.selectedTab end
 	-- A tab's width (SharedUIPanelTemplates.lua:403-437): its text's, plus 20, plus the padding, or
 	-- absoluteSize, which cuts the text short if it's narrower. The font isn't here: a character is
-	-- world.charWidth wide (6 by default), a stand-in for Friz Quadrata at 10.
+	-- world.charWidth wide, a stand-in for Friz Quadrata at 10.
 	local TAB_SIDES_PADDING = 20
 	world.charWidth = 6
 	env.PanelTemplates_TabResize = function(tab, padding, absoluteSize)

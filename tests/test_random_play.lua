@@ -157,7 +157,6 @@ local function Run(seed, steps)
 	end
 	local names = { "Alpha", "Beta", "Gamma", "Delta", "Eps", "Zeta", "Eta", "Theta" }
 	local function Check(where)
-		-- no Lua errors
 		assert(#world.luaErrors == 0, where .. ": lua error " .. tostring(world.luaErrors[1]))
 		if world.combat then return end
 		-- every macro with a data line is a Clicky macro with the right toys, distinct ids
@@ -186,14 +185,12 @@ local function Run(seed, steps)
 					assert(want[itemID], where .. ": " .. m.name .. " gained toy " .. itemID)
 				end
 				end
-				-- the button exists and is set up
 				assert(rt.button, where .. ": no button for " .. id .. "\n" .. table.concat(log, "\n"))
 				assert(rt.button:GetAttribute("useOnKeyDown") == false, where .. ": button not set up for " .. id)
 				local drawer = ns.GetDrawer(id)
 				assert(drawer, where .. ": no drawer for " .. id)
 			end
 		end
-		-- every runtime macro has a record
 		for _, rt in ipairs(Clicky()) do
 			assert(seen[rt.id], where .. ": runtime macro " .. rt.name .. " " .. rt.id .. " without a macro\n" .. table.concat(log, "\n"))
 		end
@@ -307,7 +304,6 @@ local function Run(seed, steps)
 			end
 		end
 		if not world.combat and not next(world.mouse) then
-			-- after a redraw the buttons show GridView of the rows of GridSections
 			local sections = ns.GridSections(ns.GetGridFilters(), grid.search:GetText())
 			local want = Expected(grid.search:GetText())
 			for _, section in ipairs({ sections[2], sections[3], sections[4], sections[5] }) do
@@ -342,7 +338,6 @@ local function Run(seed, steps)
 				assert(grid.buttons[i].name:IsShown() == inList, where .. ": names show only in list view")
 			end
 			assert(grid.listToggle.icon.texture == (inList and "Interface\\Icons\\inv_misc_notepicture1c" or "Interface\\Icons\\inv_misc_scrollunrolled01"), where .. ": the toggle's picture shows what a click does")
-			-- each shown button's click
 			for _, b in ipairs(grid.buttons) do
 				if b:IsShown() then
 					local owned = Has(b.entry)

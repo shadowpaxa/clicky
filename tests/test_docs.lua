@@ -262,10 +262,9 @@ describe("README.md", function()
 		assert.are.same({ [PIRATE] = true, [ORB] = true }, world.ns.MacroEntries(m), "both in the macro")
 	end)
 
-	it("Good to know: the grid lists names, and the round button at the window's top left switches it to icons and back", function()
-		Says("The%s+grid%s+lists%s+names%.", "the grid starts as a list of names")
-		Says("round%s+button%s+at%s+the%s+top%s+left%s+of%s+the%s+window%s+switches%s+it%s+to%s+icons%s+and%s+back",
-			"the round button switches to icons")
+	it("Good to know: the round button at the window's top left switches the grid between names and icons", function()
+		Says("round%s+button%s+at%s+the%s+top%s+left%s+of%s+the%s+window%s+switches%s+the%s+grid%s+between%s+names%s+and%s+icons",
+			"the round button switches between names and icons")
 		local world = World()
 		world:LoadCollections()
 		world:OpenToyBox()

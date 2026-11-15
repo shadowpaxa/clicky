@@ -4,13 +4,12 @@
 -- Blizzard_MountCollection.lua:184-260; PetJournal_InitFilterDropdown,
 -- Blizzard_PetCollection.lua:118-214), with the same labels, order and checks of which sources and
 -- types to offer. Which of Clicky's own each tab has is TAB_FLAGS, and In a Macro
--- is on every tab. Clicky's narrowing boxes (Instant Only, Usable in
--- Instances...) sit with the journals' own boxes; Effects and In a Macro are submenus whose ticks add
+-- is on every tab. Clicky's narrowing boxes sit with the journals' own boxes; Effects and In a Macro are submenus whose ticks add
 -- up, under a divider after the journals' own submenus. Every submenu's label shows how many of its
 -- boxes are ticked (not when none) and is made again on every menu refresh. The journals' own
 -- filters are the player's settings, so Clicky keeps its own, which start as each session starts
 -- (no saved settings).
---   ns.DefaultGridFilters(tab)         a tab's filters as they start (any of the five tabs)
+--   ns.DefaultGridFilters(tab)         a tab's filters as they start (any tab)
 --   ns.GridFiltersAreDefault(tab, f)
 --   ns.PassesGridFilters(tab, f, key, owned)   whether an entry the player has (owned) or not passes
 --   ns.GridFilterFailure(tab, f, key, owned)   the filter that leaves it out ("unusable", "sources"...),
@@ -48,7 +47,7 @@ local MOUNT_TYPE_FLAGS = {
 	[Enum.MountType.RideAlong] = Enum.MountTypeFlag.IsRideAlongMount,
 }
 
--- Clicky's own checkboxes, with the journals' ones, in three groups: each flag reads an entry's
+-- Clicky's own checkboxes, with the journals' ones, in groups: each flag reads an entry's
 -- letters in ENTRY_FLAGS (EntryFlags.lua, from the game's tables). In menu order, per group:
 --   The "when" ones, after Usable Only on Toys: each ticked one narrows the list. Instant Only
 --     keeps the entries with its letter; the others hide them.
@@ -266,15 +265,15 @@ end
 ------------------------------------------------------------------------------------------
 -- The menus.
 
--- A submenu's button whose label (Label()) is worked out again each time the menu redraws. Blizzard's
--- menu redraws the menus above after a checkbox click in a submenu (ReinitializeHierarchy,
--- Blizzard_Menu/Menu.lua), but a button draws the text it was made with
--- (MenuTemplates.CreateButton, MenuTemplates.lua:294-298), so this sets it again.
 -- A submenu's label with how many boxes are ticked in it ("Sources (12)", "Effects (1)"), unless none.
 local function Counted(text, count)
 	return count > 0 and ("%s (%d)"):format(text, count) or text
 end
 
+-- A submenu's button whose label (Label()) is worked out again each time the menu redraws. Blizzard's
+-- menu redraws the menus above after a checkbox click in a submenu (ReinitializeHierarchy,
+-- Blizzard_Menu/Menu.lua), but a button draws the text it was made with
+-- (MenuTemplates.CreateButton, MenuTemplates.lua:294-298), so this sets it again.
 local function CountedButton(rootDescription, Label)
 	local button = rootDescription:CreateButton(Label())
 	button:AddInitializer(function(frame)

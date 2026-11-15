@@ -1,5 +1,4 @@
--- Every macro's drawer: its /click line sends a right-click to ClickyP<id> (ClickyPFVRT,
--- ClickyPFVMT and ClickyPFVPT for the built-in macros), which opens a grid of the macro's entries
+-- Every macro's drawer: its /click line sends a right-click to ClickyP<id>, which opens a grid of the macro's entries
 -- (any kind; Entries.lua) the player has, at the mouse, in the panel's order, an item with how many
 -- the player carries when more than one. Clicking one uses it. The drawer closes when an entry is
 -- chosen, on Escape, on a second right-click, and when the mouse leaves it.

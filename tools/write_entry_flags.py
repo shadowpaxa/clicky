@@ -8,11 +8,11 @@ The letters (LETTERS, which is also the legend written into EntryFlags.lua) come
 tables for the build ToyList.lua names (wago.tools serves any build; update_toys.py runs this
 after it writes the list, so the two files always match):
 
-  I, N, Z and O are about the spell's cast: its cast time is instant and it isn't channelled (a
-  channel stops when you move), it's marked as not usable in raid instances or not usable in
-  instances, it names an area it works in, it can only be used outdoors.
-  H, E, F, T, X, L, S, C, V and P are about what the spell, or one it triggers (EffectTriggerSpell,
-  four steps deep), does, from its SpellEffect rows: most of them only when it acts on you.
+  I, N, Z and O are about the spell's cast: its cast time is instant and it isn't channelled, it's
+  marked as not usable in raid instances or not usable in instances, it names an area it works in,
+  it can only be used outdoors.
+  The others are about what the spell, or one it triggers (EffectTriggerSpell, up to a depth
+  limit), does, from its SpellEffect rows: most of them only when it acts on you.
 
 The numbers those rules test are not in this file's logic. Blizzard doesn't document the game's
 tables, so RULES names each number as TrinityCore (an open-source WoW server, which reads the

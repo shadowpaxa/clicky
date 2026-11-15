@@ -16,22 +16,13 @@ After the list come the toys whose Flags in the Toy table have the 2 bit (TOY_HI
 whose Flags in the Mount table have the 0x40 bit (MOUNT_HIDDEN) and the pet species whose Flags have
 HideFromJournal or HideUntilLearned (PET_HIDDEN), which Clicky's grid lists only when the player has
 them; and the pet species whose looks are random (PET_RANDOM_LOOK).
-They come from the game's tables for the live build (wago.tools): the Toy table's ItemID; the
-spells a character can learn: the SkillLineAbility table's Spell (the spells the game's skill lines
-teach), the SpecializationSpells table's SpellID and OverridesSpellID (a specialization's own
-spells, such as Penance), the TraitDefinition table's SpellID, OverridesSpellID and VisibleSpellID
-(talents, such as Mind Blast, and the spell a talent replaces or shows as) and the PvpTalent table's
-SpellID; the ItemXItemEffect
-table's ItemID for an ItemEffect with TriggerType 0 (the items with a "Use:" effect; an item whose
-effects are only "Equip:" ones, such as a guild tabard, has nothing to use), less the toys, in the
-game or listed. A use whose spell's text (the Spell table's Description_lang) is "$?s<id>[...][]" is
-shown only to a character who knows spell <id> and doesn't count: gems are eaten so, by the Earthen
-only (Ingest Minerals, 436341). The Mount table's ID. The BattlePetSpecies table's ID with each
-display ID of its CreatureID: its row in the Creature table (DisplayID_0 to DisplayID_3; 0 is none)
-and its rows in the CreatureXDisplayInfo table (CreatureDisplayInfoID), which has looks past those
-four, and the BattlePetDisplayOverride table's CreatureDisplayInfoID for its BattlePetSpeciesID (a
-look a player condition gives, as Uuna's questline does); and 0 for each species, which is the only
-look of a species whose Flags have RandomDisplay (0x800): its pets change look each summon.
+They come from the game's tables for the live build (wago.tools); the code names each table and
+column. An item counts only with a "Use:" effect (an item with only "Equip:" ones, such as a guild
+tabard, has nothing to use). A use whose spell's text (the Spell table's Description_lang) is
+"$?s<id>[...][]" is shown only to a character who knows spell <id> and doesn't count: gems are eaten
+so, by the Earthen only (Ingest Minerals, 436341). A pet look can come from a player condition (as
+Uuna's questline gives one), and a species whose Flags have RandomDisplay (0x800) has only the look 0:
+its pets change look each summon.
 At the end it runs write_entry_flags.py for the same build, so EntryFlags.lua (the facts the grid's
 filters read about each entry) is always from the build the list names. Python standard library
 only. Running it again for the same build changes nothing.
@@ -220,7 +211,7 @@ def used_item_ids(build):
 
 
 # The Mount table's Flags bit for a mount the Mount Journal shows only when collected: unnamed in
-# Blizzard's source and wowdev.wiki; its 443 mounts are mostly retired ones (Gray Wolf, White
+# Blizzard's source and wowdev.wiki; its mounts are mostly retired ones (Gray Wolf, White
 # Stallion), and the grid's Not Collected count is compared with the journal's in play.
 MOUNT_HIDDEN_FLAG = 0x40
 # Enum.BattlePetSpeciesFlags HideFromJournal and HideUntilLearned.

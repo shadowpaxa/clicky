@@ -20,7 +20,7 @@
 local _, ns = ...
 
 local PANEL_WIDTH = 260
-local TITLE = "Macros" -- the panel's, in its top bar
+local TITLE = "Macros"
 local MACRO_ROW_HEIGHT = 30
 local TOY_ROW_HEIGHT = 24
 local TOY_INDENT = 34
@@ -60,7 +60,7 @@ local function ScrollToMacro(id)
 end
 
 ------------------------------------------------------------------------------------------
--- Rows. The list holds three kinds of element, all drawn by the same pooled button:
+-- Rows. The list holds these kinds of element, all drawn by the same pooled button:
 --   { kind = "macro", macro = m, count = n,   a macro, with its expand arrow, drag icon and entry
 --     unreadable = why }                      count; why is ns.Unreadable(m), and the count "?"
 --   { kind = "entry", key = key,              an entry (any kind, Entries.lua) in an

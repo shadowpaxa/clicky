@@ -1,7 +1,7 @@
 #!/bin/sh
 # Releases Clicky: tools/release.sh v1.1.0
 # Updates ToyList.lua and EntryFlags.lua from the live game build, checks CHANGELOG.md's top section
-# is this version's, runs the tests, commits those three if any changed, pushes, then
+# is this version's, runs the tests, commits the regenerated files and the changelog if any changed, pushes, then
 # tags and pushes the tag, which makes GitHub run CI and upload to Wago and
 # CurseForge (.github/workflows/release.yml). Runs only on main, and stops at the first failure.
 # Write the CHANGELOG.md section and commit everything else first.
@@ -20,8 +20,8 @@ if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
 	echo "$tag already exists" >&2
 	exit 1
 fi
-# The release commit holds only ToyList.lua, EntryFlags.lua and CHANGELOG.md, so anything else
-# changed would be left out of the tag.
+# The release commit holds only the regenerated files and the changelog, so anything else changed
+# would be left out of the tag.
 branch=$(git rev-parse --abbrev-ref HEAD)
 if [ "$branch" != main ]; then
 	echo "release from main, not $branch" >&2

@@ -42,7 +42,7 @@
 --   "newer"      saved by a newer Clicky, or holding an entry this Clicky's list doesn't have yet
 --   "unreadable" damaged: anything but format 1
 -- reason says why. Unreadable macros load nothing onto their buttons and can't have entries changed.
--- A built-in macro (builtin, from ns.BUILTINS: Favorite Toys, Favorite Mounts, Favorite Pets): its
+-- A built-in macro (builtin, from ns.BUILTINS): its
 -- entries are the stars of its kind (the Toy Box's, the Mount Journal's, the Pet Journal's), and
 -- its macro is found by its /click line (ns.FindBuiltinMacro); it may not exist yet, and it holds
 -- no data.
@@ -522,7 +522,6 @@ local function SeparateCopies(records, canWrite)
 	return live, false
 end
 
--- Runtime macros for what was read; ones whose macro is gone are dropped.
 local function Bind(live)
 	local seen = {}
 	for _, b in ipairs(builtins) do
@@ -611,8 +610,7 @@ end
 
 ------------------------------------------------------------------------------------------
 
--- The built-in macros first (Favorite Toys, Favorite Mounts, Favorite Pets), then the player's
--- macros by name.
+-- The built-in macros first, then the player's macros by name.
 function ns.GetMacros()
 	local list = {}
 	for _, m in pairs(macros) do
@@ -675,7 +673,6 @@ local function FindBuiltinRecord(m)
 	return ns.FindBuiltinMacro(m.id), "That macro is gone."
 end
 
--- A key or an array of keys, as an array.
 local function KeyList(keys)
 	if type(keys) == "table" then
 		return keys

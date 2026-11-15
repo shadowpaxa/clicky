@@ -7,9 +7,8 @@ from. TrinityCore (an open-source WoW server) names them, so RULES says which of
 number is, and this fails, naming each one, when TrinityCore has the name with another number, with
 more than one, or no longer has it: a sign the comment on a rule is out of date.
 
-The source is the files tests/fetch.sh caches in tests/.cache/trinitycore (or --source DIR):
-SharedDefines.h and SpellAuraDefines.h (src/server/game/Miscellaneous, .../Spells/Auras). Python
-standard library only.
+The source is the files tests/fetch.sh caches in tests/.cache/trinitycore (or --source DIR).
+Python standard library only.
 """
 
 import argparse

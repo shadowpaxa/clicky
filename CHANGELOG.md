@@ -9,8 +9,8 @@
   new macro...**.
 - **New filters only Clicky has.** On Toys, show only what's instant, or hide what can't be used
   in instances, indoors or in every zone, and under **Effects** list toys by what they do, like
-  **Hearthstones**, **Transformations** or **Placeables**. On every tab, **In a Macro** lists what's in
-  one of your macros, and Spells can show only what's instant.
+  **Hearthstones**, **Transformations** or **Placeables**. On every tab, **In a Macro** lists
+  what's in one of your macros, and Spells can show only what's instant.
 
 ## 1.2.0
 

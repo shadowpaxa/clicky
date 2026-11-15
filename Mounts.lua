@@ -59,7 +59,7 @@ function ns.ListedMountEntries(uncollected)
 end
 
 -- A mount's sourceType counts from 1, as the Sources menu's checkboxes do, where Enum.BattlePetSources
--- counts from 0: the Mount Journal with its Sources 5 unticked kept the 57 mounts of sourceType 4,
+-- counts from 0: the Mount Journal with its Sources 5 unticked kept the mounts of sourceType 4,
 -- the profession mounts (Profession is 3), seen in play.
 function ns.MountSource(mountID)
 	local sourceType = select(6, Info(mountID))

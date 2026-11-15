@@ -85,14 +85,15 @@ Product decisions, so a change doesn't quietly undo one. Reviews check the code 
   Indoors, Unrestricted Movement, Effects, In a Macro) are on Toys, with the Toy Box's own; Spells
   has Instant Only. In a Macro is on every tab, and so is the Filter button: with no macro of the
   tab's kind, In a Macro holds a disabled "None" (Items' menu is In a Macro alone, and a button that
-  came and went would trail macro changes by the grid's redraw). In a Macro reverses 2026-10-25's "no in a macro
-  filter". Each Effects box and
-  each narrowing box reads values from the game's database (no description text), and
-  tools/write_entry_flags.py names each value after TrinityCore's name for it, since Blizzard
-  documents none; tests/check_flags.py checks those names.
-  The boxes that hide leave an entry listed when the database lacks the fact. The Effects boxes
-  miss toys whose effect the database doesn't show. Instant Only misses an entry whose spell has no
-  cast time in the tables. Usable in Instances hides a toy with either of two marks: TrinityCore's
+  came and went would trail macro changes by the grid's redraw). In a Macro reverses 2026-10-25's
+  "no in a macro filter". Clicky's own filters come after 2026-10-29's journal filters, whose
+  entries and order stay as they were; their submenus' labels now count what's ticked, which the
+  journals' don't. Each Effects box and each narrowing box reads values from the game's database (no
+  description text), and tools/write_entry_flags.py names each value after TrinityCore's name for
+  it, since Blizzard documents none; tests/check_flags.py checks those names. The boxes that hide
+  leave an entry listed when the database lacks the fact. The Effects boxes miss toys whose effect
+  the database doesn't show. Instant Only misses an entry whose spell has no cast time in the
+  tables. Usable in Instances hides a toy with either of two marks: TrinityCore's
   "not in raid instances", which its server enforces, and "not in instances", which it names but
   doesn't enforce; which instances the game keeps a toy with either out of hasn't been seen in play.
 
@@ -345,19 +346,18 @@ same message as a left click (journey 2).
    the grid keeps the place.
 4. Type in the search box to narrow the grid by name, source, expansion, mount type, pet family or
    any tooltip text (a pet not owned has no tooltip). The search looks at every tab, and each tab's
-   count follows it. Every tab has a **Filter** menu. On Toys, Mounts and Pets it starts
-   with the Toy Box's, the Mount Journal's or the Pet Journal's: Toys has **Collected**, **Not
-   Collected**, **Usable Only** and **Sources** and **Expansion** submenus; Mounts has Collected, Not Collected,
+   count follows it. Every tab has a **Filter** menu. On Toys, Mounts and Pets it starts with the
+   Toy Box's, the Mount Journal's or the Pet Journal's: Toys has **Collected**, **Not Collected**,
+   **Usable Only** and **Sources** and **Expansion** submenus; Mounts has Collected, Not Collected,
    **Unusable** (unticked, it hides collected mounts that can't be used here), a checkbox per mount
    **Type** and Sources; Pets has Collected, Not Collected, **Battle Pets**, **Non-Combat Pets**,
    **Pet Families**, Sources and **Sort By** (name, level, rarity or family). Clicky adds its own
    (the game's tables say what an entry's spell does):
-   - Boxes beside the journal's own, each of which narrows the list: **Instant Only** (Toys and
-     Spells; it keeps the ones with no cast time that don't channel, since a channel stops when you
-     move), and on Toys **Usable in Instances**, **Usable in Any Zone**, **Usable Indoors** and
-     **Unrestricted Movement** (each hides what the game's tables mark as not for raid instances or
-     not for instances, what only works in some area, what only works outdoors and what restricts
-     your movement).
+   - Boxes, after the Toy Box's own on Toys, each of which narrows the list: **Instant Only** (Toys
+     and Spells; it keeps the ones with no cast time that aren't channelled), and on Toys **Usable
+     in Instances**, **Usable in Any Zone**, **Usable Indoors** and **Unrestricted Movement** (each
+     hides what the game's tables mark as not for raid instances or not for instances, what only
+     works in some area, what only works outdoors and what restricts your movement).
    - **Effects** (Toys), a submenu whose ticks add up: **Hearthstones**, **Movement**
      (slow fall, water walking, speed, a launch), **Transformations**, **Transform Others**,
      **Altered Reality** (what only you see changes, in the world or over the screen), **Remote
@@ -368,11 +368,11 @@ same message as a left click (journey 2).
      ticked macro. A ticked macro that's deleted, or no longer holds anything of the tab's kind,
      leaves the submenu and is unticked. While no macro holds the tab's kind, it holds only a
      disabled **None**.
-   On Toys, Mounts and Pets, Effects (Toys) and In a Macro come after the
-   journal's own submenus, under a divider. Each submenu's label counts what is ticked in it
-   ("Effects (2)", "Sources (12)"), nothing when none is, and changes as soon as a box in it is
-   clicked. The boxes that hide keep an entry the game's tables say nothing about: under Usable in
-   Instances, Usable in Any Zone, Usable Indoors and Unrestricted Movement it stays listed. Effects
+   On Toys, Mounts and Pets, Effects (Toys) and In a Macro come after the journal's own submenus,
+   under a divider. Each submenu's label counts what is ticked in it ("Effects (2)",
+   "Sources (12)"), nothing when none is, and changes as soon as a box in it is clicked. The boxes
+   that hide keep an entry the game's tables say nothing about: under Usable in Instances, Usable
+   in Any Zone, Usable Indoors and Unrestricted Movement it stays listed. Effects
    lists only the entries the tables say do it, so it misses a toy whose effect isn't in them.
    Each tab has its own filters, which start as they show only what the player has, and its reset
    button puts them back. A toy or pet without a source, or a toy whose expansion hasn't loaded,
@@ -451,10 +451,10 @@ Favorite Mounts to a bar: it holds the mounts starred in the Mount Journal or th
 *Goal: put every hearthstone toy but one in a Hearthstone macro.*
 1. Search "hearthstone" in Clicky's grid and check **Select Mode**, above the grid's top left.
    **Select All** appears beside it.
-2. Click **Select All**: every one the tab lists that the player owns glows, scrolled out of view
-   or not, and the button says **Deselect All**.
-3. Click the one that isn't a hearthstone (a toy for the card game): its glow goes.
-4. Right-click a glowing one. The menu says how many are selected ("12 selected") and has a
+2. Click **Select All**: every one the tab lists that the player owns is highlighted, scrolled out
+   of view or not, and the button says **Deselect All**.
+3. Click the one that isn't a hearthstone (a toy for the card game): its highlight goes.
+4. Right-click a highlighted one. The menu says how many are selected ("12 selected") and has a
    checkbox per macro and **Add to new macro...**, as in journey 4. Tick **Hearthstone**, or choose
    **Add to new macro...** and type "Hearthstone".
 
@@ -462,8 +462,9 @@ Favorite Mounts to a bar: it holds the mounts starred in the Mount Journal or th
 
 While Select Mode is checked, a click selects or deselects instead of using. What the player
 doesn't own can't be selected, a gift-wrapped one is selected without opening it, and shift-click
-still links. The selection glows with the light that marks the mount ridden and the pet out, so
-that mark is hidden meanwhile. **Deselect All** clears the selection and stays in Select Mode.
+still links. In the list a selected row is highlighted; as icons, a selected one glows with the
+light that marks the mount ridden and the pet out, so that mark is hidden while selecting, in
+either view. **Deselect All** clears the selection and stays in Select Mode.
 Whatever the tab stops listing (after a search, a filter, an item used up) or the player no longer
 has leaves the selection.
 

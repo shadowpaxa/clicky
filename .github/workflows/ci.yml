@@ -16,8 +16,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # A change that makes a test loop forever fails in minutes, not after GitHub's six-hour default
-    # (a tests/run.sh run takes under a minute on a Mac).
+    # A change that makes a test loop forever fails in minutes, not after GitHub's six-hour default.
     timeout-minutes: 15
     steps:
       - name: Clone project

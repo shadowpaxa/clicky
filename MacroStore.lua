@@ -21,9 +21,9 @@
 -- nothing when the macro runs (seen in play).
 -- /click with no mouse button clicks with "LeftButton" (SlashCommands.lua, SLASH_COMMAND.CLICK),
 -- so [btn:2] is the button the player clicked the macro with: a right-click goes to ClickyP<code>,
--- which opens the macro's drawer (Drawer.lua), anything else to Clicky<code>, which uses a toy.
--- A built-in macro (Favorite Toys, Favorite Mounts, Favorite Pets) is the general macro whose line
--- is /click [btn:2]ClickyP<id>;Clicky<id> for its reserved id (FVRT, FVMT, FVPT), with no data
+-- which opens the macro's drawer (Drawer.lua), anything else to Clicky<code>, which uses an entry.
+-- A built-in macro (ns.BUILTINS) is the general macro whose line
+-- is /click [btn:2]ClickyP<id>;Clicky<id> for its reserved id, with no data
 -- line. The /click line is what players' bars depend on: it's only rewritten to give a copied
 -- macro a code of its own. A /click line naming any other button isn't a Clicky macro's.
 

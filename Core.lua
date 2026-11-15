@@ -6,8 +6,7 @@
 -- The macro runs it with /click. The button gets a random entry from the macro before each click
 -- (PreClick out of combat, a secure snippet in combat); a right-click opens the macro's drawer.
 --
--- Three built-in macros are backed by the game's stars: Favorite Toys (the Toy Box's), Favorite
--- Mounts (the Mount Journal's) and Favorite Pets (the Pet Journal's). Every other Clicky macro is a
+-- The built-in macros (ns.BUILTINS) are backed by the game's stars. Every other Clicky macro is a
 -- general macro that holds its own entries in a "#clicky" line (Macros.lua), so it follows the
 -- player to any computer.
 --

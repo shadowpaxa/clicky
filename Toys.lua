@@ -54,7 +54,7 @@ end
 -- client's data, never the server: seen in play), so only an owned one is kept. One with the 2 bit in
 -- the Toy table's Flags (ToyList.lua's TOY_HIDDEN) only when owned, which matches the Toy Box: with
 -- Not Collected on, its list (C_ToyBox.GetNumFilteredToys) and the grid were seen in play to hold the
--- same 1076 toys.
+-- same toys.
 function ns.ListedToyEntries(uncollected)
 	local keys = {}
 	for _, itemID in ipairs(list.ids) do

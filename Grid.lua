@@ -63,10 +63,9 @@ local LIST_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight" -- the pa
 local SHOW_NAMES_ICON = "Interface\\Icons\\inv_misc_scrollunrolled01"
 local SHOW_ICONS_ICON = "Interface\\Icons\\inv_misc_notepicture1c"
 local layout = LIST -- each session starts with the list: Clicky saves nothing
-local TITLE = "Clicky" -- the Collections window's, on the Toy Box tab
+local TITLE = "Clicky"
 -- The Toy Box's parts Clicky's grid takes the place of (Blizzard_ToyBox.xml).
 local TOY_BOX_PARTS = { "iconsFrame", "PagingFrame", "searchBox", "FilterDropdown" }
--- The sections, in the order of their tabs, with their titles.
 local SECTIONS = {
 	{ name = "toys", title = "Toys" },
 	{ name = "mounts", title = "Mounts" },
@@ -74,7 +73,6 @@ local SECTIONS = {
 	{ name = "spells", title = "Spells" },
 	{ name = "items", title = "Items" },
 }
--- The search box: its width and its distance from the window's right edge.
 local SEARCH_WIDTH, SEARCH_RIGHT = 115, 12
 local TABS_X = 58 -- the first tab, from the window's left edge
 -- Every tab's width together, as Appearances fits its own tabs to WARDROBE_TABS_MAX_WIDTH
@@ -207,7 +205,6 @@ local function GridClick(key, mouseButton, modified, chatLink, selectMode, isSel
 	end
 end
 
--- "3 toys, 0 mounts, ...": what the last refresh listed.
 local function Counts()
 	local counts = {}
 	for i, section in ipairs(SECTIONS) do
@@ -259,8 +256,8 @@ end
 -- MountJournalDocumentation.lua, and for pets, which Blizzard's documentation doesn't list,
 -- PetJournal_UnwrapPet calls it with no combat check, Blizzard_PetCollection.lua:1443-1455).
 
--- The glow of a selected entry; the ridden or summoned mark uses the same texture, so it hides while
--- selecting.
+-- The mark of a selected entry. In icon view it is the ridden or summoned mark's texture, so that mark
+-- hides while selecting, in list view too.
 local function ShowSelected(button)
 	local key = button.entry
 	button.selected:SetShown(selecting and key ~= nil and selected[key] == true)
@@ -269,7 +266,6 @@ local function ShowSelected(button)
 	end
 end
 
--- Select All when nothing is selected, else Deselect All.
 local function UpdateSelectButtons()
 	grid.selectButton:SetChecked(selecting)
 	grid.selectAllButton:SetShown(selecting)
@@ -424,9 +420,6 @@ function Refresh()
 		end
 		return
 	end
-	-- A name still loading sorts first, and its entry moves when it arrives (each arrival refreshes
-	-- the grid: Toys.lua, Spells.lua, Items.lua). Timed when tracing: a search can read thousands of
-	-- tooltips (Search.lua).
 	-- A macro deleted or emptied while ticked under In a Macro is unticked first, and the reset button
 	-- then shows whether that left a tab's filters as they start.
 	local dropped = false
@@ -436,6 +429,9 @@ function Refresh()
 	if dropped then
 		grid.filterButton:ValidateResetState()
 	end
+	-- A name still loading sorts first, and its entry moves when it arrives (each arrival refreshes
+	-- the grid: Toys.lua, Spells.lua, Items.lua). Timed when tracing: a search can read thousands of
+	-- tooltips (Search.lua).
 	local started = ns.IsTracing() and debugprofilestop()
 	local sections = ns.GridSections(filters, grid.search:GetText())
 	local took = started and debugprofilestop() - started
@@ -490,9 +486,9 @@ local function ChangedList()
 	RefreshIfShown()
 end
 
--- A tab: its section, from the top. Not in combat, when nothing moves the grid's buttons (see Buttons).
 local SetSelecting
 
+-- A tab: its section, from the top. Not in combat, when nothing moves the grid's buttons (see Buttons).
 local function ShowSection(index)
 	if InCombatLockdown() then
 		ns.Trace("[grid] %s tab: not in combat", SECTIONS[index].name)
@@ -584,7 +580,6 @@ local function ToggleSelected(button)
 	UpdateSelectButtons()
 end
 
--- Select All adds what the tab shown lists that the player owns; Deselect All clears.
 local function SelectAll()
 	if next(selected) then
 		selected = {}
@@ -605,7 +600,6 @@ local function SelectAll()
 	UpdateSelectButtons()
 end
 
--- The selected keys as an array, in the order the tab lists them.
 local function SelectedKeys()
 	local keys = {}
 	for _, key in ipairs(listedKeys) do
@@ -813,9 +807,8 @@ local function CreateGrid()
 	-- on the edge of the grid's frame. PanelTemplates_SetTab shows the selected one
 	-- (SharedUIPanelTemplates.lua:369-400).
 	frame.Tabs = {}
-	-- More than the template's 20 in all, which looked cramped, and a fifth less than 20 more,
-	-- which looked too wide with five tabs (seen in play); a tab's OnShow resizes it with its
-	-- parent's tabPadding too (SharedUIPanelTemplates.lua:256-258, 405-413).
+	-- Chosen in play: the template's padding looked cramped, and much more looked too wide. A tab's
+	-- OnShow resizes it with its parent's tabPadding too (SharedUIPanelTemplates.lua:256-258, 405-413).
 	frame.tabPadding = 16
 	for i, section in ipairs(SECTIONS) do
 		local tab = CreateFrame("Button", nil, frame, "PanelTopTabButtonTemplate")
@@ -876,11 +869,10 @@ local function CreateGrid()
 		ns.Trace("[grid] search %q", self:GetText())
 		ChangedList()
 	end)
-	-- The filters, on the Toys, Mounts and Pets tabs, above the grid's top right, which is free with its
-	-- corner hidden: 18 high (MenuTemplates.xml:67), centered between the edge and the first row's
-	-- icons ((VIEW_Y - 18) / 2 = 21 from each; a star there comes within 8, centering on the stars
-	-- looked high over the usual icon without one, seen in play); its right edge lines up with the
-	-- scroll bar's, at the grid's right (693 - VIEW_X - VIEW_WIDTH - 16 = 54).
+	-- The filters, above the grid's top right, which is free with its corner hidden: 18 high
+	-- (MenuTemplates.xml:67), centered between the edge and the first row's icons (centering on the
+	-- stars looked high over the usual icon without one, seen in play); its right edge lines up with
+	-- the scroll bar's.
 	frame.filterButton = CreateFrame("DropdownButton", "ClickyGridFilter", frame, "WowStyle1FilterDropdownTemplate")
 	frame.filterButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(693 - VIEW_X - VIEW_WIDTH - 16), -(VIEW_Y - 18) / 2)
 	SetUpFilters(frame.filterButton)

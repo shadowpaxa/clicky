@@ -25,7 +25,6 @@ local function PrintStatus()
 	end
 end
 
--- Clicky's state, for the debug window.
 local function DebugLines()
 	local lines = {}
 	local function Add(line)

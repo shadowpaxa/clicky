@@ -126,7 +126,7 @@ end
 -- The Pet Journal draws each pet's cooldown on its button (GetPetCooldownByGUID,
 -- Blizzard_PetCollection.lua:866-870, 1068-1074). A look shows the one of its pets that ends last.
 -- After a summon the game gives its global cooldown to some pets and not others, the same ones each
--- time (984 of 1738), and the Pet Journal shows a swipe on those and not the rest, as Clicky does
+-- time, and the Pet Journal shows a swipe on those and not the rest, as Clicky does
 -- (seen in play).
 local function LastCooldown(id)
 	local start, duration, enable, ends = 0, 0, 1, 0

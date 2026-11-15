@@ -79,11 +79,12 @@ It runs luacheck (`.luacheckrc`: a WoW global Clicky starts using goes in its `r
 `tests/test_journeys.lua` (busted under LuaJIT, which is Lua 5.1 like WoW), `tests/test_docs.lua`
 (README.md's limits, commands, messages and labels against the code), `tests/test_toylist.lua` (the
 list's append-only check and the update script), `tests/test_entry_flags.lua` (the script that
-writes EntryFlags.lua, on small fixtures of the game's tables, and that its file names ToyList.lua's
-build), `tests/test_random_play.lua` and `tests/test_random_play_accounts.lua` (fixed-seed random
-sequences of what a player does, on one computer and on two, checking after every step that macros,
-buttons, drawers and the grid agree, and that each macro made through Clicky holds what the player
-put in it, from macros of a few items to dozens), `tests/check_api.py` (lua-language-server with
+writes EntryFlags.lua, on small fixtures of the game's tables, `tests/check_flags.py` on fixture
+headers, and that EntryFlags.lua names ToyList.lua's build), `tests/test_random_play.lua` and
+`tests/test_random_play_accounts.lua` (fixed-seed random sequences of what a player does, on one
+computer and on two, checking after every step that macros, buttons, drawers and the grid agree, and
+that each macro made through Clicky holds what the player put in it, from macros of a few items to
+dozens), `tests/check_api.py` (lua-language-server with
 Ketho's annotations, plus every Blizzard name Clicky uses checked against Blizzard's live UI source,
 and every `C_` or global function Clicky calls whose returns Blizzard marks secret against the list
 of those Clicky handles, and every event of a system Clicky calls into that it doesn't register
@@ -92,7 +93,7 @@ API docs list: not C_ToyBox, most C_PetJournal functions Clicky calls or the mac
 Blizzard windows (Blizzard_ToyBox.lua, Blizzard_PetCollection.lua, Blizzard_MacroUI) were compared
 by hand. `tests/fetch.sh` refreshes the UI source and the annotations), `tests/check_flags.py`
 (every TrinityCore name in the rules table of tools/write_entry_flags.py has its number in
-TrinityCore's current source; `tests/fetch.sh` caches the two headers) and
+TrinityCore's current source; `tests/fetch.sh` caches its headers) and
 `tests/check_toylist.py` (ToyList.lua against every release tag from v1.0.0 on that the commit
 contains, so CI fetches tags).
 

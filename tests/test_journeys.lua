@@ -164,6 +164,17 @@ local function PanelToys(world, name)
 	return texts
 end
 
+-- The grid's Filter menu as a player sees it, top level only: "title:" before a title, "-" a divider.
+local function MenuTop(world)
+	local out = {}
+	for _, entry in ipairs(world:GridFilterMenu().all) do
+		if not entry.path:find(" > ", 1, true) then
+			out[#out + 1] = entry.kind == "divider" and "-" or ((entry.kind == "title" and "title:" or "") .. entry.text)
+		end
+	end
+	return out
+end
+
 -- The macro checkboxes in a toy's menu (in the grid and the panel): "[x] Illusion" if the toy is
 -- in Illusion, "[ ] Illusion" if not.
 local function MenuLabels(world, itemID)
@@ -586,8 +597,7 @@ describe("journeys", function()
 		local GUARANTEE = 140387
 		local shipped = {}
 		assert(loadfile("ToyList.lua"))("Clicky", shipped)
-		-- Every entry holds a place, spells and items ("s", "i") too, and a later version puts
-		-- them in macros, so the whole list counts.
+		-- Every entry holds a place, spells and items ("s", "i") too, so the whole list counts.
 		local places = #shipped.TOY_IDS
 		ok(places > 1000, "ToyList.lua lists the game's toys")
 		ok(places <= GUARANTEE, ("ToyList.lua has %d places, past the guarantee"):format(places))
@@ -1816,9 +1826,8 @@ describe("journeys", function()
 	end)
 
 	-- Entries: what a macro holds is toys, spells and items, each named by its key in Clicky's
-	-- list (a toy's item ID, "s" and a spell ID, "i" and an item ID). Nothing lets a player add
-	-- spells or items yet, so these macros are written into the account as their bodies, as
-	-- another computer or a later Clicky would have saved them.
+	-- list (a toy's item ID, "s" and a spell ID, "i" and an item ID). These macros are
+	-- written into the account as their bodies, as another computer would have saved them.
 	describe("Entries: toys, spells and items", function()
 		local FIRE, HOME = "s500", "s501" -- Path of the Fire, Teleport: Home
 		local RING, CLOAK = "i600", "i601" -- Hearth Ring, Cloak of Teleport (can be worn)
@@ -2709,7 +2718,6 @@ describe("journeys", function()
 			list(world:TakeErrors(), {})
 		end)
 
-		-- 5506957 (before the history was squashed) fixed a right click on the icon that did nothing.
 		it("7, 14. The panel: a macro's icon takes the row's clicks, the right one too, and drags the macro to a bar", function()
 			local world = World()
 			local menus = {}
@@ -4138,7 +4146,7 @@ describe("journeys", function()
 				eq(world.env.ClickyListToggle.icon.desaturated, false)
 				Toggle(world)
 				ok(not IsList(world))
-				eq(#Shown(world), 50 + 0, "icons: all fit in view")
+				eq(#Shown(world), 50, "icons: all fit in view")
 				for _, button in ipairs(Shown(world)) do ok(not button.name:IsShown(), "no name in icon view") end
 				eq(world.env.ClickyListToggle.icon.texture, "Interface\\Icons\\inv_misc_scrollunrolled01", "it offers names")
 				Toggle(world)
@@ -5524,17 +5532,6 @@ describe("journeys", function()
 			list(world:TakeErrors(), {})
 		end)
 
-		-- The menu's entries as a player sees them, top level only: "title:" before a title.
-		local function MenuTop(world)
-			local out = {}
-			for _, entry in ipairs(world:GridFilterMenu().all) do
-				if not entry.path:find(" > ", 1, true) then
-					out[#out + 1] = entry.kind == "divider" and "-" or ((entry.kind == "title" and "title:" or "") .. entry.text)
-				end
-			end
-			return out
-		end
-
 		it("15. each tab's Filter menu is its Blizzard window's: the same entries, in the same order", function()
 			local world = PetWorld()
 			list(MenuTop(world), { "Collected", "Not Collected", "Usable Only", "Instant Only", "Usable in Instances",
@@ -5761,7 +5758,7 @@ describe("journeys", function()
 		-- Which Sources box a source number is under isn't in Blizzard's source: each mount's and species'
 		-- source text, which starts with its source's name, shows whether Clicky has it right.
 		it("/clicky debug checks every mount's and pet's source text against the Sources box Clicky puts it under", function()
-			local world = PetWorld({ petSource = { [40] = 3 } }) -- the Cat: Enum.BattlePetSources.WildPet, the fourth box
+			local world = PetWorld({ petSource = { [40] = 3 } }) -- the Cat: Enum.BattlePetSources.Profession, the fourth box
 			world.mounts[6].source, world.mounts[6].sourceText = 4, "|cFFFFD200Source 4: |rEngineering"
 			world.mounts[3].source, world.mounts[3].sourceText = 3, "Source 2: Quartermaster"
 			world.account.species[40].sourceText = "Source 4: Elwynn Forest"
@@ -6301,15 +6298,6 @@ describe("journeys", function()
 			table.sort(out, function(a, b) return tostring(a) < tostring(b) end)
 			return out
 		end
-		local function Top(world)
-			local out = {}
-			for _, entry in ipairs(world:GridFilterMenu().all) do
-				if not entry.path:find(" > ", 1, true) then
-					out[#out + 1] = entry.kind == "divider" and "-" or ((entry.kind == "title" and "title:" or "") .. entry.text)
-				end
-			end
-			return out
-		end
 		-- The grid's buttons that are shown, as the player sees the tab.
 		local function OnScreen(world)
 			local keys = {}
@@ -6393,7 +6381,7 @@ describe("journeys", function()
 			list(Listed(world, 4), { "s500" }, "the instant spells")
 			list(OnScreen(world), { "s500" }, "as the grid shows")
 			ClickTab(world, ITEMS_TAB)
-			list(Top(world), { "In a Macro" }, "Items has In a Macro only")
+			list(MenuTop(world), { "In a Macro" }, "Items has In a Macro only")
 			list(Listed(world, 5), { "i600", "i601", "i602" }, "every item carried, whatever its letters")
 			list(world:TakeErrors(), {})
 		end)
@@ -6428,7 +6416,7 @@ describe("journeys", function()
 			list(Under(world:GridFilterMenu(), "In a Macro", "checkbox"), { "Spellbound" })
 			ClickTab(world, ITEMS_TAB)
 			ok(world.env.ClickyGridFilter:IsShown(), "Items has its Filter button")
-			list(Top(world), { "In a Macro" })
+			list(MenuTop(world), { "In a Macro" })
 			list(Under(world:GridFilterMenu(), "In a Macro"), { "None" }, "no macro holds an item")
 			local before = Listed(world, 5)
 			world:GridFilterMenu().find("In a Macro > None").toggle()
@@ -6493,25 +6481,20 @@ describe("journeys", function()
 			list(world:TakeErrors(), {})
 		end)
 
-		it("each tab's filter menu has Clicky's boxes where they go: dividers only above the submenus that follow", function()
+		-- Toys' and Mounts' menus are in "15. each tab's Filter menu is its Blizzard window's".
+		it("Effects holds its boxes, Spells has no divider, and Pets keeps In a Macro with or without a macro of pets", function()
 			local world = MacroWorld()
-			list(Top(world), { "Collected", "Not Collected", "Usable Only", "Instant Only", "Usable in Instances",
-				"Usable in Any Zone", "Usable Indoors", "Unrestricted Movement", "Sources", "Expansion", "-", "Effects",
-				"In a Macro" })
 			list(Under(world:GridFilterMenu(), "Effects", "checkbox"), { "Hearthstones", "Movement", "Transformations",
 				"Transform Others", "Altered Reality", "Remote Control", "Placeables", "Vehicles",
 				"Restricted Movement" })
-			ClickTab(world, MOUNTS_TAB)
-			list(Top(world), { "Collected", "Not Collected", "Unusable", "title:Type", "Ground", "Flying",
-				"Aquatic", "Skyriding", "Ride Along", "Sources", "-", "In a Macro" })
 			ClickTab(world, SPELLS_TAB)
-			list(Top(world), { "Instant Only", "In a Macro" }, "no divider: nothing from the journals above")
+			list(MenuTop(world), { "Instant Only", "In a Macro" }, "no divider: nothing from the journals above")
 			ClickTab(world, 3)
-			list(Top(world), { "Collected", "Not Collected", "-", "title:Pet Types", "Battle Pets", "Non-Combat Pets",
+			list(MenuTop(world), { "Collected", "Not Collected", "-", "title:Pet Types", "Battle Pets", "Non-Combat Pets",
 				"Pet Families", "Sources", "Sort By", "-", "In a Macro" }, "no macro holds a pet: In a Macro still shows")
 			assert(world.ns.MakeMacro("Pals", "p40:300"))
 			world:Advance(1)
-			list(Top(world), { "Collected", "Not Collected", "-", "title:Pet Types", "Battle Pets", "Non-Combat Pets",
+			list(MenuTop(world), { "Collected", "Not Collected", "-", "title:Pet Types", "Battle Pets", "Non-Combat Pets",
 				"Pet Families", "Sources", "Sort By", "-", "In a Macro" }, "a macro holds a pet: after Sort By")
 			world:GridFilterMenu().find("In a Macro > Pals").toggle()
 			list(Listed(world, 3), { "p40:300" }, "Pals' pet")
