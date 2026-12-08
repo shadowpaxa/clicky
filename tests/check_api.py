@@ -56,6 +56,12 @@ REVIEWED_EVENTS = {
         "MAX_EXPANSION_LEVEL_UPDATED", "MIN_EXPANSION_LEVEL_UPDATED",
         "SHOW_SUBSCRIPTION_INTERSTITIAL",  # a Blizzard prompt
     ],
+    "Input": [
+        # The switch between mouse and gamepad modes, which Blizzard's frames that subscribe to it
+        # follow (InputUtil.lua:25-81). Clicky subscribes none: Grid.lua reads the modifier keys at
+        # each click.
+        "INPUT_DEVICE_INTERFACE_TRANSITION",
+    ],
     "Item": [
         # Confirmation prompts and bind notices of Blizzard's UI; Clicky shows and answers none.
         "ACTION_WILL_BIND_ITEM", "BIND_ENCHANT", "CONFIRM_BEFORE_USE", "CONVERT_TO_BIND_TO_ACCOUNT_CONFIRM",
