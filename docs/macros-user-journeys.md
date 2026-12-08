@@ -108,8 +108,9 @@ macro holds.
 *Goal: find out how to make a macro.*
 1. Type /clicky (or open the Toy Box).
 
-*Result:* the Toy Box opens showing Clicky's grid (journey 15) and the Clicky panel, titled
-**Macros**, listing Favorite Toys, Favorite Mounts and Favorite Pets, collapsed, and the hint
+*Result:* the Toy Box opens, the window titled **Clicky** (another tab keeps its own title),
+showing Clicky's grid (journey 15) and the Clicky panel, titled **Macros**, listing Favorite Toys,
+Favorite Mounts and Favorite Pets, collapsed, and the hint
 "Right-click a toy, mount, pet, spell or item to make one.", shown while they are the only macros.
 In a fight, `/clicky` says "Can't open the Toy Box in combat." instead. An arrow beside the grid's
 Filter button hides the panel and brings it back, as the world map's arrow does its quest log; the

@@ -1,5 +1,10 @@
 # Clicky
 
+## 1.3.2
+
+- **Fixed: a Lua error on opening the Toy Box.** It also left the window titled Toy Box instead of
+  Clicky.
+
 ## 1.3.1
 
 - **Fixed: check marks were too small when the grid lists names.** They're now as big as when it

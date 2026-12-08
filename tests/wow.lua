@@ -1069,6 +1069,8 @@ function World:LoadCollections(without)
 	env.CollectionsJournal = env.CreateFrame("Frame", "CollectionsJournal", env.UIParent, "PortraitFrameTemplate")
 	env.CollectionsJournal.shown = false
 	env.CollectionsJournal.width, env.CollectionsJournal.height = 703, 606 -- Blizzard_Collections.xml:15
+	-- Its tabs' frame (Shared/Blizzard_Collections.xml:10).
+	env.CollectionsJournal.TabContainer = env.CreateFrame("Frame", nil, env.CollectionsJournal)
 	env.ToyBox = env.CreateFrame("Frame", "ToyBox", env.CollectionsJournal)
 	env.ToyBox.shown = false
 	env.ToyBox:SetAllPoints()
@@ -1094,8 +1096,24 @@ end
 -- windows itself, so the combat lock on protected frames doesn't stop it (the frames in them that
 -- Clicky made still run their OnShow and OnHide in combat).
 function World:OpenToyBox()
-	SetShown(self.env.CollectionsJournal, true)
-	SetShown(self.env.ToyBox, true)
+	self:OpenCollectionsTab(self.env.COLLECTIONS_JOURNAL_TAB_INDEX_TOYS)
+end
+
+-- The Collections window's tabs' titles, by the names of the strings Blizzard gives them (TABS_DATA,
+-- Shared/Blizzard_Collections.lua:79-86).
+local TAB_TITLES = { "MOUNTS", "PET_JOURNAL", "TOY_BOX", "HEIRLOOMS", "WARDROBE", "WARBAND_SCENES" }
+
+-- The player opening the Collections window on a tab, as CollectionsJournal_UpdateSelectedTab does
+-- it: the tab's page shown, the window titled with the page's title, then CollectionsJournal.TabSet
+-- triggered with the tabs' frame, not the window (Shared/Blizzard_Collections.lua:93-117).
+function World:OpenCollectionsTab(tab)
+	local journal = self.env.CollectionsJournal
+	SetShown(journal, true)
+	SetShown(self.env.ToyBox, tab == self.env.COLLECTIONS_JOURNAL_TAB_INDEX_TOYS)
+	journal:SetTitle(TAB_TITLES[tab])
+	for owner, func in pairs(self.callbacks["CollectionsJournal.TabSet"] or {}) do
+		func(owner, journal.TabContainer, tab)
+	end
 end
 
 function World:CloseToyBox()
@@ -2272,9 +2290,16 @@ function World:BuildEnv()
 	env.ButtonFrameTemplate_HidePortrait = function() end
 	env.ButtonFrameTemplate_HideButtonBar = function() end
 	env.ButtonFrameTemplate_HideAttic = function() end
-	-- EventRegistry (Blizzard_SharedXMLBase/GlobalCallbackRegistry.lua): Clicky only registers
-	-- callbacks; none is triggered here.
-	env.EventRegistry = { RegisterCallback = function() end }
+	-- EventRegistry (Blizzard_SharedXMLBase/GlobalCallbackRegistry.lua): one callback per owner and
+	-- event, called with its owner first (CallbackRegistry.lua:130-136, 209-210). World:OpenCollectionsTab
+	-- triggers CollectionsJournal.TabSet.
+	world.callbacks = {}
+	env.EventRegistry = {
+		RegisterCallback = function(_, event, func, owner)
+			world.callbacks[event] = world.callbacks[event] or {}
+			world.callbacks[event][owner] = func
+		end,
+	}
 	-- PanelTemplates (Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:369-480): the selected
 	-- tab and the count are kept on the frame; how the tabs look and their widths aren't here.
 	env.PanelTemplates_SetNumTabs = function(frame, numTabs) frame.numTabs = numTabs end

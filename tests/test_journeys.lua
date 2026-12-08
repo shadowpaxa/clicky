@@ -1532,6 +1532,18 @@ describe("journeys", function()
 		end
 	end)
 
+	it("1. the window is titled Clicky on the Toy Box tab, and another tab keeps its own title", function()
+		local world = World()
+		world:LoadCollections()
+		local title = world.env.CollectionsJournal.TitleContainer.TitleText
+		world:OpenToyBox()
+		eq(title:GetText(), "Clicky")
+		world:OpenCollectionsTab(1)
+		eq(title:GetText(), "MOUNTS", "the Mounts tab's own")
+		world:OpenToyBox()
+		eq(title:GetText(), "Clicky")
+	end)
+
 	-- Runs fn, failing instead of hanging if it never returns (count hooks need the interpreter). The
 	-- hook that was set before (luacov's, when measuring coverage) is put back after.
 	local function Finishes(fn, what)

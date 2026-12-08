@@ -928,12 +928,13 @@ local function CreateGrid()
 	-- Else its wheel turns the hidden pages, with a sound (Blizzard_ToyBox.lua:20-22, 195-198).
 	ToyBox:EnableMouseWheel(false)
 	-- The window's title is its tab's: CollectionsJournal_UpdateSelectedTab sets it after showing the
-	-- tab, then triggers CollectionsJournal.TabSet (Blizzard_Collections.lua:35-53), whose callbacks
-	-- get their owner first (CallbackRegistry.lua:135). On the Toy Box tab, which Clicky's grid and
-	-- panel fill, it says Clicky; another tab sets its own again.
-	EventRegistry:RegisterCallback("CollectionsJournal.TabSet", function(_, journal, tab)
+	-- tab, then triggers CollectionsJournal.TabSet with the window's TabContainer, not the window
+	-- (Shared/Blizzard_Collections.lua:93-117), whose callbacks get their owner first
+	-- (CallbackRegistry.lua:209-210). On the Toy Box tab, which Clicky's grid and panel fill, it says
+	-- Clicky; another tab sets its own again.
+	EventRegistry:RegisterCallback("CollectionsJournal.TabSet", function(_, _, tab)
 		if tab == COLLECTIONS_JOURNAL_TAB_INDEX_TOYS then
-			journal:SetTitle(TITLE)
+			CollectionsJournal:SetTitle(TITLE)
 		end
 	end, frame)
 	if ToyBox:IsShown() then
