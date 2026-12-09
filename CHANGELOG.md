@@ -1,5 +1,10 @@
 # Clicky
 
+## 1.3.3
+
+- **Fixed: the Toy Box's own toy count was showing again after patch 12.1.7.** Clicky hides it
+  again; its Toys tab gives the count.
+
 ## 1.3.2
 
 - **Fixed: a Lua error on opening the Toy Box.** It also left the window titled Toy Box instead of

@@ -3159,6 +3159,18 @@ describe("journeys", function()
 			eq(world.env.MacroFrame:GetSelectedIndex(), GeneralIndex(world, "Illusion"))
 		end)
 
+		it("8. Open in /macro: a patch that takes away a method of the window Clicky calls opens it without selecting", function()
+			local world = World()
+			local m = MakeMacro(world, PIRATE, "Illusion")
+			world:CreateMacroInUI("Aardvark", "/say hi")
+			world.env.ShowMacroFrame() -- selects the first macro, Aardvark
+			world.env.MacroFrame.SelectMacro = nil
+			OpenInMacro(world, m)
+			eq(world.env.MacroFrame.shown, true, "open")
+			eq(world.env.MacroFrame:GetSelectedIndex(), GeneralIndex(world, "Aardvark"), "as it was")
+			list(world:TakeErrors(), {})
+		end)
+
 		it("8. Open in /macro: refused in combat, with the reason, and the window stays closed", function()
 			local world = World()
 			local m = MakeMacro(world, PIRATE, "Illusion")
@@ -3400,7 +3412,7 @@ describe("journeys", function()
 			ok(not grid:IsVisible(), "though the Toy Box isn't open")
 			eq(world.env.ToyBox.mouseWheel, false, "the Toy Box's own wheel is off, so it can't turn its hidden pages")
 			eq(world.env.ClickyGridFilter.resizeToText, false, "the filter button keeps its width")
-			for _, key in ipairs({ "iconsFrame", "PagingFrame", "searchBox", "FilterDropdown", "progressBar" }) do
+			for _, key in ipairs({ "iconsFrame", "PagingFrame", "searchBox", "FilterDropdown", "ProgressTracker" }) do
 				ok(not world.env.ToyBox[key]:IsShown(), "the Toy Box's " .. key .. " is hidden")
 			end
 			ok(not grid.BGCornerTopLeft:IsShown() and not grid.BGCornerTopRight:IsShown(), "the top corners, under the tabs")
@@ -5804,6 +5816,9 @@ describe("journeys", function()
 			-- A window with a search typed in lists only what matches it: not checked.
 			world.env.PetJournal = { searchBox = { GetText = function() return "cat" end } }
 			eq(ns.CheckAgainstBlizzard("pets"), 'not checked: the Pet Journal has a search ("cat")')
+			-- A patch that takes its search box away: checked, as with no search typed.
+			world.env.PetJournal = {}
+			eq(ns.CheckAgainstBlizzard("pets"), "matches the Pet Journal with its filters (2)")
 			blizzard.toys.default, blizzard.toys.uncollected = false, false
 			-- The Toy Box lists toys this world's Clicky list doesn't have: they're named.
 			blizzard.toys.list = { WINGS, CHEST, GNOME, ORB, HAT, PIRATE }

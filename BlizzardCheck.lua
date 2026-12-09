@@ -38,7 +38,7 @@ local WINDOWS = {
 				expansionsOff = Unticked(GetNumExpansions(), C_ToyBox.IsExpansionTypeFilterChecked) }
 		end,
 		isDefault = function() return C_ToyBoxInfo.IsUsingDefaultFilters() end,
-		search = function() return ToyBox and ToyBox.searchBox:GetText() end,
+		search = function() return ToyBox and ToyBox.searchBox and ToyBox.searchBox:GetText() end,
 		listed = function()
 			local ids = {}
 			for i = 1, C_ToyBox.GetNumFilteredToys() do
@@ -62,7 +62,7 @@ local WINDOWS = {
 				sourcesOff = Unticked(C_PetJournal.GetNumPetSources(), C_MountJournal.IsSourceChecked) }
 		end,
 		isDefault = function() return C_MountJournal.IsUsingDefaultFilters() end,
-		search = function() return MountJournal and MountJournal.searchBox:GetText() end,
+		search = function() return MountJournal and MountJournal.searchBox and MountJournal.searchBox:GetText() end,
 		listed = function()
 			local ids = {}
 			for i = 1, C_MountJournal.GetNumDisplayedMounts() do
@@ -89,7 +89,7 @@ local WINDOWS = {
 				sortBy = C_PetJournal.GetPetSortParameter() }
 		end,
 		isDefault = function() return C_PetJournal.IsUsingDefaultFilters() end,
-		search = function() return PetJournal and PetJournal.searchBox:GetText() end,
+		search = function() return PetJournal and PetJournal.searchBox and PetJournal.searchBox:GetText() end,
 		listed = function()
 			local ids = {}
 			for i = 1, C_PetJournal.GetNumPets() do

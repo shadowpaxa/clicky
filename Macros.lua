@@ -912,6 +912,13 @@ function ns.OpenMacroInUI(m)
 	end
 	ns.Trace("[%s] opening in /macro at %d", m.name, rec.index)
 	ShowMacroFrame()
+	-- These are MacroFrameMixin's (Blizzard_MacroUI.lua), not published API: if a patch takes one
+	-- away, the window opens as Blizzard shows it, without this macro selected.
+	if not (MacroFrame and MacroFrame.ChangeTab and MacroFrame.SaveMacro and MacroFrame.SelectMacro
+		and MacroPopupFrame and MacroFrameText) then
+		ns.Trace("[%s] /macro opened without selecting it: its window lacks what Clicky calls", m.name)
+		return
+	end
 	if PanelTemplates_GetSelectedTab(MacroFrame) ~= 1 then
 		MacroFrame:ChangeTab(1)
 	end

@@ -1076,7 +1076,8 @@ function World:LoadCollections(without)
 	env.ToyBox:SetAllPoints()
 	-- Its OnMouseWheel turns the pages of its PagingFrame (Blizzard_ToyBox.xml:154).
 	env.ToyBox.mouseWheel = true
-	for _, key in ipairs({ "progressBar", "searchBox", "FilterDropdown", "iconsFrame", "PagingFrame" }) do
+	-- The count is ProgressTracker since 12.1.7 (Mainline/Blizzard_ToyBox.xml:26).
+	for _, key in ipairs({ "ProgressTracker", "searchBox", "FilterDropdown", "iconsFrame", "PagingFrame" }) do
 		if key ~= without then
 			env.ToyBox[key] = env.CreateFrame("Frame", nil, env.ToyBox)
 		end

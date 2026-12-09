@@ -920,10 +920,11 @@ local function CreateGrid()
 	for _, part in ipairs(TOY_BOX_PARTS) do
 		ToyBox[part]:Hide()
 	end
-	-- Toys (n) says it. Blizzard only sets its value (Blizzard_ToyBox.lua:445-448), so it stays
-	-- hidden; a patch without it leaves nothing to hide.
-	if ToyBox.progressBar then
-		ToyBox.progressBar:Hide()
+	-- Toys (n) says it. Blizzard only sets its value (Mainline/Blizzard_ToyBox.lua:642-650), so it
+	-- stays hidden; a patch without it leaves nothing to hide. 12.1.7 renamed it from progressBar
+	-- (Mainline/Blizzard_ToyBox.xml:26).
+	if ToyBox.ProgressTracker then
+		ToyBox.ProgressTracker:Hide()
 	end
 	-- Else its wheel turns the hidden pages, with a sound (Blizzard_ToyBox.lua:20-22, 195-198).
 	ToyBox:EnableMouseWheel(false)

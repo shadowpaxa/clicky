@@ -247,11 +247,22 @@ def main():
         if not re.search(rf'LiteralName = "{event}"', blizzard_lua) and not re.search(rf'"{event}"', blizzard_lua):
             problems.append(f"event {event} isn't documented or used by Blizzard")
 
-    # 2d. The Toy Box's child frames Clicky hides and anchors to: each must be a parentKey in
-    #     Blizzard's XML.
-    for key in sorted(set(re.findall(r"(?<![\w.])ToyBox\.(\w+)", addon))):
-        if not re.search(rf'parentKey="{key}"', blizzard_xml):
-            problems.append(f"ToyBox.{key} isn't a parentKey in Blizzard's XML")
+    # 2d. The child frames Clicky reads on the Toy Box, the Mount Journal and the Pet Journal: each
+    #     must be a parentKey in that window's retail XML (Mainline, or Shared for the Pet Journal),
+    #     not just in another window's or game's, where 12.1.7's rename of the Toy Box's progressBar
+    #     left the name.
+    windows = {"ToyBox": "Mainline/Blizzard_ToyBox.xml", "MountJournal": "Mainline/Blizzard_MountCollection.xml",
+               "PetJournal": "Shared/Blizzard_PetCollection.xml"}
+    for frame, xml in windows.items():
+        path = os.path.join(UI, "AddOns", "Blizzard_Collections", xml)
+        if not os.path.exists(path):
+            problems.append(f"{frame}: Blizzard_Collections/{xml} isn't in Blizzard's UI source")
+            continue
+        with open(path, encoding="utf-8", errors="replace") as f:
+            window_xml = f.read()
+        for key in sorted(set(re.findall(rf"(?<![\w.]){frame}\.(\w+)", addon))):
+            if not re.search(rf'parentKey="{key}"', window_xml):
+                problems.append(f"{frame}.{key} isn't a parentKey in Blizzard_Collections/{xml}")
 
     # 2e. Methods called with ':' that Clicky doesn't define itself: each must be widget API
     #     (annotations) or a method in Blizzard's code (mixins such as ScrollBox, menus, dialogs).
